@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neutron count time | Circular slide rule</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#182f40;background:#f1f5f7;font:15px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:28px 32px}
+header,.row,dt,dd{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+header{margin-bottom:22px}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(24px,3vw,33px);line-height:1.2;letter-spacing:-.035em}
+h2{font-size:17px;font-weight:650}
+.kicker{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#005d9c;font-weight:700;margin-bottom:5px}
+a,button,input,select{font:inherit;color:inherit;border:1px solid #bdcad2;border-radius:7px;background:white;padding:9px 12px}
+a,button,summary{cursor:pointer}
+a{text-decoration:none}
+button.primary{background:#15394e;color:white;border:0;padding:11px 17px;font-weight:600}
+button.primary:hover{background:#005d9c}
+button:hover,a:hover{background:#edf6fb}
+section{background:white;border:1px solid #d9e2e8;border-radius:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);align-items:center}
+figure{margin:0;min-width:0;padding:12px}
+#wheel svg{width:100%;height:auto;display:block;touch-action:none;user-select:none;cursor:grab}
+#wheel.dragging svg{cursor:grabbing}
+figcaption{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px;color:#516777;margin-bottom:10px}
+figcaption b,#thickness{color:__RED__}figcaption strong{color:#ba3c00}
+aside{padding:12px 28px;border-left:1px solid #e0e7ec}
+label{display:block;font-weight:600;margin-top:20px}
+label span,.sub{font-size:13px;color:#516777;font-weight:400}
+input,select{display:block;width:100%;margin:7px 0 0;font-weight:400;min-width:0}
+#thickness{width:94px;font-weight:650;margin:0;padding:5px 8px}
+#d-label{font-size:14px;font-weight:650;color:inherit}
+input[type=range]{padding:0;accent-color:#b74412;cursor:pointer;height:24px}
+#geometry{accent-color:__RED__}
+#gaps{font-size:13px}
+input:invalid{border-color:#c5430a}
+.ends{font-size:12px;color:#516777}
+.result{margin:22px 0 15px;padding:16px 18px;background:#edf6fc;border-radius:9px;color:#123952}
+output{display:block;font-size:clamp(27px,3vw,38px);line-height:1.25;letter-spacing:-.03em;font-weight:650;overflow-wrap:anywhere}
+dl{font-size:14px}
+dl div{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
+dt{color:#516777}
+dd{font-weight:600}
+#warning,#clearance{background:#fff3dc;color:#814500;margin:12px 0;padding:10px 12px;border-radius:6px;font-size:13px}
+details{padding:15px 0;font-size:14px;color:#405a6a}
+summary{font-weight:600;color:#15394e}
+details p{margin-top:8px;max-width:92ch}
+ul{padding-left:19px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fields input{padding:9px 6px}
+#editor .row{margin:16px 0}
+#editor .row:first-child{margin-top:0}
+#editor .row label{margin:0}
+#editor input[type=checkbox]{display:inline;width:auto;margin:0}
+#editor input[type=color]{width:50px;height:33px;padding:2px;margin:0}
+#editor button{font-size:14px}
+#editor select{max-width:100%}
+#editor .sub{margin-top:10px}
+.editing #fixed,.editing #arm,.editing figcaption{display:none}
+.editing #wheel svg{cursor:default}
+.editing #disc text{cursor:move}
+.editing #disc text:hover{fill:#007e9b}
+.plate-text{font-family:Arial,sans-serif;white-space:pre;text-anchor:middle;dominant-baseline:central}
+#sheets{display:none}
+@page{size:A4 portrait;margin:0}
+@media print{
+  body{margin:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  main{display:none}
+  #sheets{display:block}
+  #sheets svg{display:block;width:210mm;height:297mm}
+  #sheets svg+svg{break-before:page}
+}
+@media(max-width:860px){
+main{padding:16px}.layout{grid-template-columns:1fr}
+aside{padding:20px;border-left:none;border-top:1px solid #e0e7ec}
+figure{padding:4px}figcaption{margin:6px 0 12px}input,select{font-size:16px}
+.editing figure{position:sticky;top:0;background:white;z-index:1}
+.editing #wheel{max-width:40vh;margin:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="kicker">Circular slide rule</div><h1>Neutron count time</h1></div>
+<div class="row"><button id="edit" aria-controls="editor" aria-expanded="false">Edit front plate</button>
+<button class="primary" id="print">Print A4 sheets</button></div>
+</header>
+<section class="layout">
+<figure>
+<div id="wheel" role="img" aria-label="Fixed time and thickness scales, movable background disc and clear cursor. Equivalent controls follow.">__WHEEL__</div>
+<figcaption><b>▲ Shield thickness d</b><strong>│ Background cursor</strong><span>Outer scale · time</span></figcaption>
+</figure>
+<aside id="settings">
+<div class="row"><h2>Settings</h2><button type="button" id="reset">Reset</button></div>
+<p class="sub">Slide or turn the disc to align the red arrow. Drag the outer rim to set the cursor.</p>
+<label class="row" for="thickness"><span id="d-label">BPOLY THICKNESS [CM]</span>
+<input type="number" step="any" required id="thickness"></label>
+<input id="geometry" type="range" step="any" aria-labelledby="d-label" aria-describedby="gaps">
+<div class="row ends"><span id="min-d"></span><span id="gaps"></span><span id="max-d"></span></div>
+<label>Background <span>counts/s</span>
+<input id="background" type="number" step="any" required></label>
+<input id="slider" type="range" min="0" aria-label="Background, logarithmic scale">
+<div class="row ends"><span id="min-bg"></span><span>1</span><span id="max-bg"></span></div>
+<div class="result" aria-live="polite">
+<div class="kicker">Expected time</div><output id="time"></output><div class="sub" id="seconds"></div>
+</div>
+<dl>
+<div><dt>Calibration</dt><dd id="calibration"></dd></div>
+<div><dt>Source signal</dt><dd id="signal"></dd></div>
+<div><dt>Simulation error (1 SE)</dt><dd id="error"></dd></div>
+<div><dt>Simulated histories</dt><dd id="histories"></dd></div>
+</dl>
+<p id="warning" hidden></p>
+<p class="sub" id="assumptions"></p>
+</aside>
+<aside id="editor" hidden>
+<div class="row"><h2>Front plate</h2><button id="done">Done</button></div>
+<p class="sub">Select a line on the disc or from the list. Drag it to move it, or enter its position relative to the pivot.</p>
+<label>Line<select id="lines"></select></label>
+<label>Wording<input id="wording" type="text"></label>
+<div class="fields">
+<label>X <span>mm</span><input id="pos-x" type="number" step="0.1" min="-65" max="65" required></label>
+<label>Y <span>mm</span><input id="pos-y" type="number" step="0.1" min="-65" max="65" required></label>
+<label>Size <span>mm</span><input id="size" type="number" min="0.5" max="30" step="0.1" required></label>
+</div>
+<p class="sub">Positive X moves right. Positive Y moves down.</p>
+<div class="row">
+<label class="row" style="margin:0">Colour<input id="colour" type="color"></label>
+<label><input id="bold" type="checkbox"> Bold</label>
+</div>
+<div class="row"><button id="add">Add line</button><button id="remove">Remove line</button></div>
+<p id="clearance" hidden role="status"></p>
+<div class="row"><button id="restore">Restore defaults</button><button class="primary" id="print-edits">Print A4 sheets</button></div>
+<p class="sub" id="saved"></p>
+<p class="sub">Print at 100% on A4 or choose Save as PDF. Check the 50 mm reference line.</p>
+</aside>
+</section>
+<details>
+<summary>Scale calibration and skipped runs</summary>
+<p id="source"></p>
+<p>With signal rate s and background rate b, the expected total reaches B + 4√B at t = 16b / s²,
+where B = bt. This estimates when the mean reaches the threshold. Individual measurements fluctuate.
+The time scale uses seconds (s), minutes (m), hours (h) and days (d).</p>
+<p>Small red ticks mark half and whole centimetres where space permits. Between simulated thicknesses, the log of the signal varies linearly. A shared mark for adjacent runs gives the same time throughout that interval. Only equal gaps over a 100 cm span are included. For repeated geometries the largest history count wins,
+with ties resolved by CSV order. A slash joins identical marks. The relative standard error describes the simulated current.</p>
+<ul id="notes"></ul>
+<a href="neutron-slide-rule.pdf" download>Download default PDF without edits</a>
+</details>
+</main>
+<div id="sheets">__SHEETS__</div>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id);
+const wheel=el('wheel'),svg=wheel.querySelector('svg'),geometry=el('geometry');
+const input=el('background'),slider=el('slider'),centre=svg.viewBox.baseVal.width/2;
+const fmt=(x,n=3)=>x.toLocaleString('en-US',{maximumSignificantDigits:n});
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const delta=a=>((a+540)%360+360)%360-180;
+const rotate=(id,a)=>el(id).setAttribute('transform','rotate('+a+' '+centre+' '+centre+')');
+const thickness=el('thickness'),cases=data.cases;
+for(const field of [geometry,thickness]){
+  field.min=cases[0].d;
+  field.max=cases[cases.length-1].d;
+  field.disabled=cases.length===1;
+}
+if(!geometry.disabled){
+  el('min-d').textContent=data.cases[0].d+' cm';
+  el('max-d').textContent=data.cases[data.cases.length-1].d+' cm';
+}
+for(const note of data.notes){
+  const li=document.createElement('li');
+  li.textContent=note;
+  el('notes').append(li);
+}
+input.min=data.bgMin;
+input.max=data.bgMax;
+slider.max=1000*Math.log10(data.bgMax/data.bgMin);
+el('min-bg').textContent=input.min;
+el('max-bg').textContent=input.max;
+el('assumptions').textContent=data.mass+' g Pu-240 · 100 cm span · Effective area includes detector efficiency.';
+el('source').textContent=data.cases.length+' geometries from the dashboard CSV. Detector current is scaled by '+
+  fmt(data.source,8)+' neutrons/s.';
+// Angle is affine in log(time). This is also log-linear interpolation of signal.
+function atThickness(d){
+  const i=cases.findIndex(c=>c.d>=d);
+  if(i<0)return cases[cases.length-1];
+  const right=cases[i];
+  if(!i||right.d===d)return right;
+  const left=cases[i-1],f=(d-left.d)/(right.d-left.d);
+  const angle=left.angle+f*(right.angle-left.angle);
+  const seconds=left.seconds*10**((angle-left.angle)/data.pitch);
+  return {d,gap:(100-d)/2,angle,seconds,signal:4/Math.sqrt(seconds),bounds:[left,right]};
+}
+function render(){
+  const c=atThickness(geometry.valueAsNumber),b=input.valueAsNumber;
+  el('gaps').innerHTML='r<sub>1</sub> = r<sub>2</sub> = '+fmt(c.gap,7)+' cm';
+  geometry.setAttribute('aria-valuetext',c.d+' cm');
+  if(!editing)rotate('disc',c.angle);
+  el('calibration').textContent=c.bounds?'Interpolated · '+c.bounds.map(run=>run.d).join('–')+' cm':'Simulated';
+  el('signal').textContent=fmt(c.signal,4)+' counts/s';
+  el('error').textContent=c.bounds?'—':c.rse===null?'Unavailable':fmt(c.rse)+'%';
+  el('histories').textContent=c.bounds?'—':fmt(c.histories,15);
+  const runs=c.bounds||[c],messages=[];
+  if(c.bounds && c.bounds[0].angle===c.bounds[1].angle)messages.push('Both runs share a mark. The time is constant here.');
+  if(runs.some(run=>run.rse===null))messages.push('Simulation error unavailable.');
+  if(runs.some(run=>run.rse>=25))messages.push('High uncertainty in simulated current. Treat the time as a rough estimate.');
+  el('warning').hidden=!messages.length;
+  el('warning').textContent=messages.join(' ');
+  const valid=input.validity.valid && Number.isFinite(b) && thickness.validity.valid;
+  el('arm').style.display=valid?'':'none';
+  if(!valid){
+    el('time').textContent='—';
+    el('seconds').textContent=thickness.validity.valid?'Enter '+input.min+' to '+input.max+' counts/s.':
+      'Enter a thickness from '+geometry.min+' to '+geometry.max+' cm.';
+    return;
+  }
+  slider.value=Math.round(1000*Math.log10(b/data.bgMin));
+  slider.setAttribute('aria-valuetext',fmt(b,5)+' counts per second');
+  rotate('arm',c.angle+data.pitch*Math.log10(b));
+  const t=c.seconds*b;
+  const [unit,divisor]=t>=86400?['days',86400]:t>=3600?['h',3600]:t>=120?['min',60]:['s',1];
+  el('time').textContent=fmt(t)+' s';
+  el('seconds').textContent=divisor===1?'Mean at the 4√B threshold':'About '+fmt(t/divisor)+' '+unit;
+}
+function setRate(b){
+  input.value=Number(clamp(b,data.bgMin,data.bgMax).toPrecision(4));
+  render();
+}
+function reset(){geometry.value=cases[data.initial].d;thickness.value=geometry.value;setRate(5)}
+el('reset').onclick=reset;
+function setThickness(d){
+  geometry.value=clamp(Number(d.toFixed(2)),+geometry.min,+geometry.max);
+  thickness.value=geometry.value;
+  render();
+}
+geometry.oninput=()=>setThickness(geometry.valueAsNumber);
+geometry.onkeydown=e=>{
+  const step={ArrowLeft:-.1,ArrowDown:-.1,ArrowRight:.1,ArrowUp:.1}[e.key];
+  if(step){e.preventDefault();setThickness(geometry.valueAsNumber+step)}
+};
+thickness.oninput=()=>{
+  if(thickness.validity.valid)geometry.value=thickness.value;
+  render();
+};
+input.oninput=render;
+slider.oninput=()=>setRate(data.bgMin*10**(slider.value/1000));
+
+// Map pointer motion to the same clockwise angles as the printed scales.
+function pointer(e){
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const x=p.x-centre,y=p.y-centre;
+  return {angle:Math.atan2(x,-y)*180/Math.PI,r:104*Math.hypot(x,y)/centre};
+}
+let drag=null;
+// When several intervals map to the same angle, prefer the closest thickness.
+function thicknessAtAngle(target,current){
+  let best=current,error=Infinity;
+  for(let i=1;i<cases.length;i++){
+    const a=cases[i-1],b=cases[i],span=b.angle-a.angle;
+    const f=span?clamp((target-a.angle)/span,0,1):clamp((current-a.d)/(b.d-a.d),0,1);
+    const d=a.d+f*(b.d-a.d),err=Math.abs(a.angle+f*span-target);
+    if(err<error-1e-8||(Math.abs(err-error)<1e-8 && Math.abs(d-current)<Math.abs(best-current))){
+      error=err;best=d;
+    }
+  }
+  return best;
+}
+function move(e){
+  if(!drag || drag.id!==e.pointerId)return;
+  if(editing){moveLine(e);return}
+  const p=pointer(e);
+  if(p.r<5)return;
+  if(drag.disc){
+    drag.target+=delta(p.angle-drag.last);
+    drag.last=p.angle;
+    setThickness(thicknessAtAngle(drag.target,geometry.valueAsNumber));
+  }else{
+    const a=delta(p.angle-atThickness(geometry.valueAsNumber).angle);
+    setRate(10**(a/data.pitch));
+  }
+}
+svg.addEventListener('pointerdown',e=>{
+  if(e.button!==0||drag)return;
+  if(editing){startLine(e);return}
+  const p=pointer(e), c=atThickness(geometry.valueAsNumber);
+  if(p.r<5||p.r>103)return;
+  const onCursor=input.validity.valid && Math.abs(delta(p.angle-c.angle-data.pitch*Math.log10(input.valueAsNumber)))<4;
+  drag={id:e.pointerId,disc:p.r<66&&!onCursor,last:p.angle,target:c.angle};
+  svg.setPointerCapture(e.pointerId);
+  wheel.classList.add('dragging');
+  move(e);
+});
+svg.addEventListener('pointermove',move);
+svg.addEventListener('lostpointercapture',()=>{drag=null;wheel.classList.remove('dragging')});
+// The preview and the second A4 sheet use identical text coordinates in mm.
+const ns='http://www.w3.org/2000/svg',mm=centre/104;
+function lettering(parent,x,y){
+  const group=document.createElementNS(ns,'g');
+  group.setAttribute('transform','translate('+x+' '+y+') scale('+mm+')');
+  group.setAttribute('class','plate-text');
+  parent.append(group);
+  return group;
+}
+const preview=lettering(el('disc'),centre,centre);
+const printed=lettering(el('sheet2-disc'),105*mm,102*mm);
+const originalBox=svg.getAttribute('viewBox'),list=el('lines');
+const fields=['pos-x','pos-y','wording','size','colour','bold'].map(el);
+const storageKey='rotary-plate:'+location.pathname+':'+JSON.stringify(data.plate);
+let editing=false,rows=data.plate.map(row=>row.slice()),selected=0;
+try{
+  const saved=JSON.parse(localStorage.getItem(storageKey));
+  if(Array.isArray(saved)&&saved.length&&saved.every(row=>Array.isArray(row)&&row.length===6&&
+      [row[0],row[1],row[3]].every(Number.isFinite)&&typeof row[2]==='string'&&
+      /^#[0-9a-f]{6}$/i.test(row[4])&&typeof row[5]==='boolean')){
+    rows=saved;
+  }
+  el('saved').textContent='Edits are saved in this browser. The original PDF stays unchanged.';
+}catch{
+  el('saved').textContent='Edits last until this page closes. Print to PDF to keep a copy.';
+}
+function paint(){
+  preview.replaceChildren();
+  printed.replaceChildren();
+  rows.forEach(([x,y,label,size,colour,bold],i)=>{
+    const t=document.createElementNS(ns,'text');
+    t.dataset.line=i;
+    t.setAttribute('x',x);
+    t.setAttribute('y',y);
+    t.setAttribute('font-size',size);
+    t.setAttribute('font-weight',bold?'bold':'normal');
+    t.setAttribute('fill',colour);
+    // Use Arial digits for subscripts even when the font has no subscript glyphs.
+    for(const part of label.split(/([₀-₉]+)/)){
+      if(!part)continue;
+      if(!/^[₀-₉]/.test(part)){t.append(part);continue}
+      const sub=document.createElementNS(ns,'tspan');
+      sub.setAttribute('baseline-shift','sub');
+      sub.setAttribute('font-size','72%');
+      sub.textContent=Array.from(part,n=>n.charCodeAt(0)-0x2080).join('');
+      t.append(sub);
+    }
+    preview.append(t);
+    printed.append(t.cloneNode(true));
+  });
+  if(!editing)return;
+  const boxes=Array.from(preview.children,t=>t.getBBox());
+  const box=boxes[selected];
+  const frame=document.createElementNS(ns,'rect');
+  for(const [name,value] of Object.entries({x:box.x-1,y:box.y-1,width:box.width+2,height:box.height+2,
+    rx:.7,fill:'none',stroke:'#007e9b','stroke-width':.25,'stroke-dasharray':'1 .6','pointer-events':'none'})){
+    frame.setAttribute(name,value);
+  }
+  preview.append(frame);
+  const overlaps=boxes.some(({x,y,width:w,height:h},i)=>w>0&&(
+    Math.hypot(Math.max(Math.abs(x),Math.abs(x+w)),Math.max(Math.abs(y),Math.abs(y+h)))>50||
+    (x<2.5&&x+w>-2.5&&y<2.5&&y+h>-2.5)||
+    (x<36&&x+w>-36&&y<data.dividerY+.2&&y+h>data.dividerY-.2)||
+    boxes.slice(0,i).some(b=>b.width&&x<b.x+b.width&&x+w>b.x&&y<b.y+b.height&&y+h>b.y)));
+  el('clearance').hidden=!overlaps;
+  el('clearance').textContent='Check for overlapping lines or text outside the clear area before printing.';
+}
+function refresh(save=false){
+  list.replaceChildren(...rows.map((row,i)=>new Option((i+1)+' · '+(row[2]||'Blank line'),i)));
+  list.selectedIndex=selected;
+  el('remove').disabled=rows.length===1;
+  paint();
+  if(save){
+    try{ localStorage.setItem(storageKey,JSON.stringify(rows)) }
+    catch{ el('saved').textContent='Edits last until this page closes. Print to PDF to keep a copy.' }
+  }
+}
+function selectLine(index,save=false){
+  selected=index;
+  fields.forEach((field,i)=>{
+    if(field.type==='checkbox')field.checked=rows[index][i];
+    else field.value=rows[index][i];
+  });
+  refresh(save);
+}
+fields.forEach((field,i)=>{
+  field.oninput=()=>{
+    if(!field.validity.valid)return;
+    rows[selected][i]=field.type==='number'?field.valueAsNumber:field.type==='checkbox'?field.checked:field.value;
+    refresh(true);
+  };
+  field.onchange=()=>{if(!field.validity.valid)field.value=rows[selected][i]};
+});
+list.onchange=()=>selectLine(list.selectedIndex);
+el('add').onclick=()=>{
+  rows.push([0,-22,'New line',3.5,'#162532',false]);
+  selectLine(rows.length-1,true);
+  el('wording').select();
+};
+el('remove').onclick=()=>{
+  if(rows.length===1)return;
+  rows.splice(selected,1);
+  selectLine(Math.min(selected,rows.length-1),true);
+};
+el('restore').onclick=()=>{
+  if(!confirm('Replace all front plate edits with the original lettering?'))return;
+  rows=data.plate.map(row=>row.slice());
+  selectLine(0,true);
+};
+function editPlate(){
+  editing=!editing;
+  document.querySelector('.layout').classList.toggle('editing',editing);
+  el('settings').hidden=editing;
+  el('editor').hidden=!editing;
+  el('edit').textContent=editing?'View slide rule':'Edit front plate';
+  el('edit').setAttribute('aria-expanded',String(editing));
+  svg.setAttribute('viewBox',editing?[centre-70*mm,centre-70*mm,140*mm,140*mm].join(' '):originalBox);
+  if(editing)rotate('disc',0);
+  selectLine(selected);
+  render();
+}
+el('edit').onclick=el('done').onclick=editPlate;
+el('print').onclick=el('print-edits').onclick=()=>window.print();
+function platePoint(e){
+  return new DOMPoint(e.clientX,e.clientY).matrixTransform(preview.getScreenCTM().inverse());
+}
+function startLine(e){
+  const line=e.target.closest('text[data-line]');
+  if(!line)return;
+  e.preventDefault();
+  const p=platePoint(e);
+  selectLine(Number(line.dataset.line));
+  drag={id:e.pointerId,x:p.x-rows[selected][0],y:p.y-rows[selected][1]};
+  svg.setPointerCapture(e.pointerId);
+  wheel.classList.add('dragging');
+}
+function moveLine(e){
+  const p=platePoint(e);
+  for(const [i,axis] of ['x','y'].entries()){
+    rows[selected][i]=Number(clamp(p[axis]-drag[axis],-65,65).toFixed(1));
+    fields[i].value=rows[selected][i];
+  }
+  refresh(true);
+}
+selectLine(0);
+reset();
+</script>
+</body>
+</html>

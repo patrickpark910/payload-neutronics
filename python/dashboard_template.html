@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>payload-neutronics | Simulation results</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f6;color:#173841;font:14px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1280px;margin:auto;padding:22px 30px}
+header{background:#12343d;color:white}
+.row,.controls,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row{justify-content:space-between}
+.brand{font-size:12px;font-weight:700;letter-spacing:2px;color:#8de2d4}
+.brand svg{vertical-align:middle;margin-right:9px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.04em;font-weight:600;margin-top:5px}
+h2{font-size:17px;letter-spacing:-.02em}
+.stats{display:flex;gap:26px}
+.stats div{border-left:1px solid #45626a;padding-left:22px;color:#b7cdd1;font-size:13px}
+.stats b{display:block;color:white;font-size:23px;font-weight:550}
+.controls{gap:10px 20px}
+label,summary,small,p{font-size:13px;color:#48636b}
+label{gap:7px}
+select,button,.download,input{border:1px solid #bdced0;background:white;border-radius:7px;padding:7px 10px;color:inherit;font:inherit;cursor:pointer}
+input{width:115px;cursor:text;color:#12343d;font-weight:600}
+.source{margin-bottom:16px;padding:14px 18px}
+button:hover,select:hover{border-color:#087b72}
+.download{font-size:13px;color:white;background:#08776e;text-decoration:none;border-color:#08776e}
+.download:hover{background:#095d57}
+summary{cursor:pointer;font-weight:600}
+details[open] .controls{padding-top:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+article,section{background:white;border-radius:13px;min-width:0;border:1px solid #d9e4e5;padding:18px 20px}
+.chart{height:280px}
+.measurement{grid-column:1/-1}
+.measurement .row>div:first-child{flex:1 1 420px}
+.measurement h2{margin-bottom:5px}
+.measurement strong{color:#075e57}
+.background{flex:0 1 330px;min-width:0}
+.background input[type=number]{width:82px}
+.background input[type=range]{width:100%;padding:0;margin:5px 0 0;accent-color:#08776e;cursor:pointer}
+.background .ends{display:flex;justify-content:space-between;font-size:12px;color:#48636b}
+#measurement{height:310px}
+.note{color:#8f4b0a;background:#fff5e6;border-radius:7px;padding:8px 12px;margin-top:14px;font-size:13px}
+#skipped{margin-top:14px;overflow-wrap:anywhere}
+.scroll{overflow:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;white-space:nowrap}
+td,th{padding:11px 10px;border-bottom:1px solid #e4eaea}
+th{background:#f2f6f6;color:#456067}
+th button{font-weight:600;border:none;background:none;padding:0}
+th button:hover,a{color:#076d65}
+th:first-child,td:first-child{text-align:left}
+tr:hover{background:#effaf8}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.stats div:first-child{padding:0;border:0}}
+@media(max-width:620px){main,header>div{padding:16px 12px}.stats{gap:12px}.stats b{font-size:17px}.stats div{padding-left:12px}article,section{padding:14px 10px}.controls{gap:9px}.chart{height:250px}}
+</style>
+<script>__PLOTLY__</script>
+</head>
+<body>
+<header><div class="row">
+<div><div class="brand"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="2"/><path d="M11 0v6M11 16v6M0 11h6M16 11h6"/></svg>payload-neutronics</div>
+<h1>Simulation results</h1></div>
+<div class="stats" aria-live="polite"><div>Runs<b id="count"></b></div><div>Histories<b id="histories"></b></div><div>Total runtime<b id="time"></b></div></div>
+</div></header>
+<main>
+<section class="row source">
+<div><h2>Source scaling</h2><p>Pu-240 spontaneous fission · <span id="yield"></span> n/s per gram</p></div>
+<div class="controls">
+<label>Pu-240 mass (g) <input type="number" id="mass" min="0" step="any" required></label>
+<label>Source rate (n/s) <input type="number" id="rate" min="0" step="any" required></label>
+<button id="resetSource">Reset source</button>
+</div>
+</section>
+<div class="row">
+<div class="controls">
+<label>X-axis <select id="axis"></select></label>
+<label>Group by <select id="group"></select></label>
+<label>Score scale <select id="scale"><option value="log">Log</option><option value="linear">Linear</option></select></label>
+<label>Error bars <select id="interval"><option value="1">±1 SE</option><option value="1.96">±1.96 SE</option><option value="0">Off</option></select></label>
+</div>
+<details><summary>Filter runs</summary><div class="controls" id="filters"></div></details>
+</div>
+<details id="skipped" hidden><summary></summary></details>
+<div class="note" id="notice" role="status" hidden></div>
+<div class="grid">
+<article class="measurement">
+<div class="row">
+<div><h2>Required measurement time vs BPOLY thickness</h2>
+<p><strong>t = 16b / s²</strong> gives the time in seconds for the expected total count to reach
+<strong>B + 4√B</strong>, where B = bt.</p>
+<p>Both the background rate b and the source signal s are in counts/s. The scaled detector current gives s,
+assuming the effective area includes efficiency. Actual counts fluctuate, so detection is not guaranteed.</p></div>
+<div class="background">
+<label class="row">Background (counts/s)
+<input id="background" type="number" min="__BG_MIN__" max="__BG_MAX__" step="any" value="5" required></label>
+<input id="backgroundSlider" type="range" min="0" aria-label="Background counts per second, logarithmic scale">
+<div class="ends" aria-hidden="true"><span>__BG_MIN__</span><span>1</span><span>__BG_MAX__</span></div>
+</div>
+</div>
+<div id="measurement" class="chart"></div>
+<p id="measurementNote" role="status"></p>
+</article>
+<article><h2>Detector current</h2><p>Front-face entries per second (n/s)</p><div id="current" class="chart"></div></article>
+<article><h2>Detector flux</h2><p>OpenMC flux score per second, without area normalization</p><div id="flux" class="chart"></div></article>
+<article><h2>Relative standard error</h2><p>Monte Carlo uncertainty in the original per-source tallies</p><div id="uncertainty" class="chart"></div></article>
+<article><h2>Runtime</h2><p>Total OpenMC time in seconds</p><div id="runtime" class="chart"></div></article>
+</div>
+<section>
+<div class="row"><div><h2>Run details</h2><p>Each geometry uses the run with the most histories (particles per cycle × cycles).</p>
+<p>Distances in cm. Scaled scores show the mean ± one standard error.</p></div>
+<a class="download" href="figures/results.csv" download>↓ Per-source results (CSV)</a></div>
+<div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+</section>
+</main>
+<script>
+const {runs, skipped, defaultMass, yieldPerGram} = __RESULTS__;
+const el = id => document.getElementById(id);
+const dimensions = {d:'Shield thickness', Ra:'Source to shield', Rb:'Shield to detector',
+  R_total:'Total distance', n_particles:'Particles per cycle', n_cycles:'Cycles', n_histories:'Histories'};
+const distance = key => ['d','Ra','Rb','R_total'].includes(key);
+const format = value => value.toLocaleString('en-US',{maximumSignificantDigits:6});
+const unit = key => distance(key) ? ' cm' : '';
+const mass=el('mass'), rate=el('rate');
+el('yield').textContent=format(yieldPerGram);
+function convert(input, output, factor) {
+  const value=input.valueAsNumber*factor;
+  output.value=value>=0 && Number.isFinite(value) ? Number(value.toPrecision(12)) : '';
+  render();
+}
+mass.oninput=()=>convert(mass,rate,yieldPerGram);
+rate.oninput=()=>convert(rate,mass,1/yieldPerGram);
+function resetSource(){
+  mass.value=defaultMass;
+  mass.oninput();
+}
+el('resetSource').onclick=resetSource;
+
+// Scale a copy on every render so edits never compound or change the CSV data.
+function scaledRun(run, sourceRate) {
+  const row={...run};
+  for(const key of ['current','current_std','flux','flux_std']){
+    row[key]=run[key]==null || !(sourceRate>=0) ? null : run[key]*sourceRate;
+  }
+  return row;
+}
+const filters = [];
+for (const [key,label] of Object.entries(dimensions)) {
+  el('axis').add(new Option(label,key));
+  el('group').add(new Option(label,key));
+  const select = document.createElement('select');
+  select.add(new Option('All',''));
+  const values = [...new Set(runs.map(r=>r[key]))].sort((a,b)=>a-b);
+  for (const v of values) select.add(new Option(format(v)+unit(key),v));
+  const field = document.createElement('label');
+  field.append(label,select);
+  el('filters').append(field);
+  filters.push({key,select});
+}
+el('group').value='R_total';
+const reset = document.createElement('button');
+reset.textContent='Clear filters';
+reset.onclick=()=>{for(const f of filters) f.select.value=''; render()};
+el('filters').append(reset);
+if (skipped.length) {
+  el('skipped').hidden=false;
+  el('skipped').firstElementChild.textContent=skipped.length+' skipped runs';
+  for (const text of skipped) {
+    const p=document.createElement('p');
+    p.textContent=text;
+    el('skipped').append(p);
+  }
+}
+
+const colors=['#087b72','#bd5727','#6751aa','#2369a8','#ac377b','#88721d','#437138'];
+const seriesNames={current:'Current',flux:'Flux',current_rse_pct:'Current',flux_rse_pct:'Flux',runtime:'Runtime',measurement:'Expected time'};
+const background=el('background'), backgroundSlider=el('backgroundSlider');
+const fromRate=b=>1000*Math.log10(b/Number(background.min));
+backgroundSlider.max=fromRate(background.max);
+backgroundSlider.oninput=()=>{
+  background.value=Number((Number(background.min)*10**(backgroundSlider.value/1000)).toPrecision(4));
+  plotMeasurement();
+};
+background.oninput=plotMeasurement;
+function duration(t){
+  if(t==null)return '';
+  const [divisor,label]=t>=86400?[86400,'days']:t>=3600?[3600,'h']:t>=60?[60,'min']:[1,'s'];
+  return format(t/divisor)+' '+label;
+}
+function plotMeasurement(){
+  const b=background.valueAsNumber;
+  const valid=background.validity.valid && Number.isFinite(b);
+  if(valid){
+    backgroundSlider.value=fromRate(b);
+    backgroundSlider.setAttribute('aria-valuetext',format(b)+' counts per second');
+  }
+  const groups=new Map(), group=el('group').value;
+  let missing=0;
+  for(const r of [...visible].sort((a,b)=>a.d-b.d)){
+    // (s + b)t = bt + 4√(bt). Only positive signals have a finite solution.
+    const t=valid && r.current>0 ? 16*b/r.current**2 : null;
+    const measurement=Number.isFinite(t) && t>0 ? t : null;
+    if(measurement==null)missing++;
+    if(!groups.has(r[group]))groups.set(r[group],[]);
+    groups.get(r[group]).push({...r,measurement});
+  }
+  el('measurementNote').textContent=!valid?'Enter a background rate from '+background.min+' to '+background.max+' counts/s.':
+    missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the source rate and detector current.':'';
+  plot('measurement',['measurement'],groups);
+}
+function plot(id, metrics, groups) {
+  const measuring=id==='measurement';
+  const axis=measuring?'d':el('axis').value, group=el('group').value;
+  const score=id==='current'||id==='flux';
+  const log=(score || measuring) && el('scale').value==='log';
+  const k=Number(el('interval').value);
+  const traces=[];
+  let index=0;
+  for(const [value,rows] of groups) {
+    const groupName=dimensions[group]+' '+format(value)+unit(group);
+    const xs=rows.map(r=>r[axis]);
+    const connect=new Set(xs).size===xs.length;
+    for(const key of metrics) {
+      const ys=rows.map(r=>r[key]==null || (log && r[key]<=0) ? null : r[key]);
+      if (ys.every(v=>v==null)) continue;
+      const color=colors[(index+(groups.size===1 && key.startsWith('flux') ? 1 : 0))%colors.length];
+      const series=seriesNames[key];
+      const name=metrics.length>1 ? series+(groups.size>1?' · '+groupName:'') : groupName;
+      const trace={
+        type:'scatter', name, x:xs, y:ys,
+        mode:connect?'lines+markers':'markers',
+        line:{color,width:2,dash:key==='flux_rse_pct'?'dash':'solid'},
+        marker:{size:8,color,symbol:key==='flux_rse_pct'?'diamond':'circle'},
+        text:rows.map(r=>r.run_name),
+        hovertemplate:'%{text}<br>'+dimensions[axis]+' %{x}'+unit(axis)+'<br>'+series+
+          ' %{y:.5g}'+(id==='uncertainty'?'%':id==='runtime'?' s':id==='current'?' n/s':' /s')+'<extra></extra>'
+      };
+      if(measuring){
+        trace.customdata=rows.map(r=>[duration(r.measurement),r.current,background.valueAsNumber,r.Ra,r.Rb]);
+        trace.hovertemplate='BPOLY %{x} cm · gaps %{customdata[3]} / %{customdata[4]} cm'+
+          '<br>Expected time <b>%{customdata[0]}</b><br>Signal %{customdata[1]:.5g} counts/s'+
+          '<br>Background %{customdata[2]} counts/s<extra></extra>';
+      }
+      if(score && k) trace.error_y={type:'data',array:rows.map(r=>k*r[key+'_std']),width:4,thickness:1.4};
+      traces.push(trace);
+    }
+    index++;
+  }
+  const legend=groups.size>1 || metrics.length>1;
+  const layout={
+    autosize:true, margin:{t:20,b:48,l:65,r:18}, font:{family:'Arial, sans-serif',size:12,color:'#47616a'},
+    xaxis:{title:{text:dimensions[axis]+(distance(axis)?' (cm)':''),font:{size:13},standoff:10},
+      gridcolor:'#eef2f3',zeroline:false,automargin:true},
+    yaxis:{type:log?'log':'linear',gridcolor:'#dfe9eb',zerolinecolor:'#bccdd0',
+      exponentformat:'power',minorloglabels:'none',automargin:true,ticksuffix:id==='uncertainty'?'%':''},
+    showlegend:legend, legend:{orientation:'h',y:-0.28,font:{size:11}},
+    hoverlabel:{bgcolor:'#12343d',font:{family:'Arial, sans-serif',color:'white'}},
+    annotations:traces.length?[]:[{text:'No plottable values',xref:'paper',yref:'paper',x:.5,y:.5,showarrow:false}]
+  };
+  if(measuring){
+    layout.xaxis.title.text='BPOLY thickness (cm)';
+    layout.yaxis.title={text:'Measurement time (s)',font:{size:13},standoff:10};
+    // Keep the log scale steady so moving the slider visibly shifts the curve.
+    if(log && traces.length){
+      const perRate=traces.flatMap(trace=>trace.y.filter(t=>t!=null).map(t=>Math.log10(t/background.valueAsNumber)));
+      layout.yaxis.range=[Math.min(...perRate)+Math.log10(background.min)-.15,
+                          Math.max(...perRate)+Math.log10(background.max)+.15];
+    }
+  }
+  Plotly.react(id,traces,layout,{responsive:true,displaylogo:false,
+    modeBarButtonsToRemove:['lasso2d','select2d'],toImageButtonOptions:{filename:id,scale:2}});
+}
+
+const columns={run_name:'Run',Ra:'Ra',d:'d',Rb:'Rb',R_total:'Total',n_particles:'Particles / cycle',
+  n_cycles:'Cycles',current:'Current (n/s)',flux:'Flux score / s',runtime:'Time (s)'};
+let sortKey='d', order=1, visible=[];
+for(const [key,label] of Object.entries(columns)) {
+  const th=document.createElement('th');
+  const button=document.createElement('button');
+  button.onclick=()=>{
+    order=sortKey===key?-order:1;
+    sortKey=key;
+    table();
+  };
+  th.append(button);
+  el('head').append(th);
+}
+function table(){
+  Object.entries(columns).forEach(([key,label],i)=>{
+    const th=el('head').children[i];
+    th.firstChild.textContent=label+(key===sortKey?(order===1?' ↑':' ↓'):'');
+    th.setAttribute('aria-sort',key===sortKey?(order===1?'ascending':'descending'):'none');
+  });
+  el('body').replaceChildren();
+  const sorted=[...visible].sort((a,b)=>{
+    const x=a[sortKey], y=b[sortKey];
+    if(x==null || y==null) return Number(x==null)-Number(y==null);
+    return order*(sortKey==='run_name'?x.localeCompare(y):x-y);
+  });
+  for (const r of sorted) {
+    const tr=el('body').insertRow();
+    for(const key of Object.keys(columns)){
+      const cell=tr.insertCell(), v=r[key];
+      if(key==='run_name'){
+        const link=document.createElement(r.report?'a':'span');
+        if(r.report) link.href=r.report;
+        link.textContent=v;
+        cell.append(link);
+      } else if(key==='current'||key==='flux'){
+        cell.textContent=v==null?'—':v===0?'0':v.toExponential(3)+' ± '+r[key+'_std'].toExponential(2);
+      } else cell.textContent=key==='runtime'?v.toFixed(2):format(v);
+    }
+  }
+}
+function render(){
+  const axis=el('axis').value, group=el('group').value;
+  const sourceRate=rate.valueAsNumber;
+  const selected=runs.filter(r=>filters.every(({key,select})=>!select.value||r[key]===Number(select.value)));
+  visible=selected.map(r=>scaledRun(r,sourceRate));
+  visible.sort((a,b)=>a[group]-b[group]||a[axis]-b[axis]);
+  const groups=new Map();
+  for(const r of visible) {
+    if(!groups.has(r[group])) groups.set(r[group],[]);
+    groups.get(r[group]).push(r);
+  }
+  el('count').textContent=visible.length===runs.length?runs.length:visible.length+' / '+runs.length;
+  el('histories').textContent=format(visible.reduce((n,r)=>n+r.n_histories,0));
+  el('time').textContent=visible.reduce((n,r)=>n+r.runtime,0).toFixed(2)+' s';
+  const notes=[];
+  if(!runs.length) notes.push('No completed cases found in outputs/. Run postprocess.py again after simulations finish.');
+  else if(!visible.length) notes.push('No runs match these filters.');
+  if(selected.some(r=>r.flux==null)) notes.push('Some runs have no flux score.');
+  const zeros=selected.filter(r=>r.current===0 || r.flux===0);
+  if(!(sourceRate>=0)) notes.push('Enter a nonnegative mass or source rate to display scaled scores.');
+  else if(sourceRate===0 && el('scale').value==='log') notes.push('Switch to linear scale to see scores at zero source rate.');
+  else if(zeros.length){
+    const where=zeros.length===1?'at d = '+format(zeros[0].d)+' cm':'in '+zeros.length+' runs';
+    notes.push('Zero scores '+where+' have undefined relative error.'+
+      (el('scale').value==='log'?' Switch to linear scale to see them.':''));
+  }
+  el('notice').textContent=notes.join(' ');
+  el('notice').hidden=!notes.length;
+  plotMeasurement();
+  plot('current',['current'],groups);
+  plot('flux',['flux'],groups);
+  plot('uncertainty',['current_rse_pct','flux_rse_pct'],groups);
+  plot('runtime',['runtime'],groups);
+  table();
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=render);
+resetSource();
+</script>
+</body>
+</html>
