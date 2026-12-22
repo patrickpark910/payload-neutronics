@@ -10,7 +10,7 @@ python3 main.py -c 2 -r1  90.0 -d  20 -r2  90.0
 python3 main.py -c 2 -r1  87.5 -d  25 -r2  87.5
 python3 main.py -c 2 -r1  85.0 -d  30 -r2  85.0 -np 1e6
 python3 main.py -c 2 -r1  82.5 -d  35 -r2  82.5 -np 1e6
-python3 main.py -c 2 -r1  80.0 -d  40 -r2  80.0 -np 1e7
+python3 main.py -c 2 -r1  80.0 -d  40 -r2  80.0 -np 1e6
 python3 main.py -c 2 -r1  77.5 -d  45 -r2  77.5 -np 1e6
 python3 main.py -c 2 -r1  75.0 -d  50 -r2  75.0 -np 1e6
 python3 main.py -c 2 -r1  72.5 -d  55 -r2  72.5 -np 1e6
