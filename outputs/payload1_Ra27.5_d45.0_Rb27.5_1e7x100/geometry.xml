@@ -5,10 +5,10 @@
   <cell id="3" name="Air" material="1" region="-8 7 -10 9 -12 11 (14 | -13 | 16 | -15 | 18 | -17) (2 | -1 | 4 | -3 | 6 | -5)" universe="1"/>
   <surface id="1" type="x-plane" coeffs="100.0"/>
   <surface id="2" type="x-plane" coeffs="101.0"/>
-  <surface id="3" type="y-plane" coeffs="-2.4289915602982237"/>
-  <surface id="4" type="y-plane" coeffs="2.4289915602982237"/>
-  <surface id="5" type="z-plane" coeffs="-2.4289915602982237"/>
-  <surface id="6" type="z-plane" coeffs="2.4289915602982237"/>
+  <surface id="3" type="y-plane" coeffs="-2.569046515733026"/>
+  <surface id="4" type="y-plane" coeffs="2.569046515733026"/>
+  <surface id="5" type="z-plane" coeffs="-2.569046515733026"/>
+  <surface id="6" type="z-plane" coeffs="2.569046515733026"/>
   <surface id="7" type="x-plane" boundary="vacuum" coeffs="-1"/>
   <surface id="8" type="x-plane" boundary="vacuum" coeffs="102.0"/>
   <surface id="9" type="y-plane" boundary="vacuum" coeffs="-51.0"/>
