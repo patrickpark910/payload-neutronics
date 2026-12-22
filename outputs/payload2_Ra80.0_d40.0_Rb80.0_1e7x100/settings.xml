@@ -3,11 +3,11 @@
   <run_mode>fixed source</run_mode>
   <particles>10000000</particles>
   <batches>100</batches>
-  <source particle="neutron" strength="1.0" type="independent">
+  <source type="independent" strength="1.0" particle="neutron">
     <space type="point">
       <parameters>0 0 0</parameters>
     </space>
     <angle type="isotropic"/>
-    <energy parameters="794930.0 4.68927e-06" type="watt"/>
+    <energy type="watt" parameters="794930.0 4.68927e-06"/>
   </source>
 </settings>
