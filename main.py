@@ -22,7 +22,7 @@ N_CYCLES    = 100
 
 # Dummy dimensions for the shield and detector
 FACE_LENGTH_SHIELD   = 100  # [cm] bpoly shield face length 
-FACE_LENGTH_DETECTOR = np.sqrt(23.6)  # [cm] detector face area for fission neutrons is 23.6 cm^2 per OEM-spec (original manufacturer equipment specification)
+FACE_LENGTH_DETECTOR = np.sqrt(26.4)  # [cm] detector face area for fission neutrons is 26.4 cm^2 per OEM-spec (original manufacturer equipment specification)
 THICK_DETECTOR       =   1  # [cm] detector thickness
 
 # Densities
@@ -191,6 +191,7 @@ def main():
 
     """ User arguments in command line interface (CLI) """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-c", "--case", type=int, help="Case number: 1-2")
     parser.add_argument("-po", "--plot-only", action="store_true",
                         help="Print the model and save plan and elevation PNGs without transport.")
     parser.add_argument("-r1", type=float, nargs='+', default=[R1], help="Source to shield (cm)")
@@ -201,13 +202,13 @@ def main():
     parser.add_argument("-nc", "--n_cycles",    type=int, default=N_CYCLES,    help="Number of cycles")
     args = parser.parse_args()
 
-    for r1, d, r2 in product(args.r1, args.d, args.r2):
-
+    for case, r1, d, r2 in product([args.case], args.r1, args.d, args.r2):
+        
         """ Set model name and output directory """
         m, e = f"{args.n_particles:e}".split("e")
         particles = f"{float(m):g}e{int(e)}"
 
-        current_run = f"payload_Ra{r1:04.1f}_d{d:04.1f}_Rb{r2:04.1f}_{particles}x{args.n_cycles:g}"
+        current_run = f"payload{case}_Ra{r1:04.1f}_d{d:04.1f}_Rb{r2:04.1f}_{particles}x{args.n_cycles:g}"
         output_filepath = Path("outputs") / current_run
         output_filepath.mkdir(parents=True, exist_ok=True)
 

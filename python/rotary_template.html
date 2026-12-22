@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neutron count time | Circular slide rule</title>
+<title>Neutron count time | Case __CASE__ | Circular slide rule</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#182f40;background:#f1f5f7;font:15px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums}
@@ -86,7 +86,7 @@ figure{padding:4px}figcaption{margin:6px 0 12px}input,select{font-size:16px}
 <body>
 <main>
 <header>
-<div><div class="kicker">Circular slide rule</div><h1>Neutron count time</h1></div>
+<div><div class="kicker">Circular slide rule · Case __CASE__</div><h1>Neutron count time</h1></div>
 <div class="row"><button id="edit" aria-controls="editor" aria-expanded="false">Edit front plate</button>
 <button class="primary" id="print">Print A4 sheets</button></div>
 </header>
@@ -102,10 +102,10 @@ figure{padding:4px}figcaption{margin:6px 0 12px}input,select{font-size:16px}
 <input type="number" step="any" required id="thickness"></label>
 <input id="geometry" type="range" step="any" aria-labelledby="d-label" aria-describedby="gaps">
 <div class="row ends"><span id="min-d"></span><span id="gaps"></span><span id="max-d"></span></div>
-<label>Background <span>counts/s</span>
+<label>Background <span>n/s</span>
 <input id="background" type="number" step="any" required></label>
 <input id="slider" type="range" min="0" aria-label="Background, logarithmic scale">
-<div class="row ends"><span id="min-bg"></span><span>1</span><span id="max-bg"></span></div>
+<div class="row ends"><span id="min-bg"></span><span>0.1</span><span id="max-bg"></span></div>
 <div class="result" aria-live="polite">
 <div class="kicker">Expected time</div><output id="time"></output><div class="sub" id="seconds"></div>
 </div>
@@ -149,7 +149,7 @@ The time scale uses seconds (s), minutes (m), hours (h) and days (d).</p>
 <p>Small red ticks mark half and whole centimetres where space permits. Between simulated thicknesses, the log of the signal varies linearly. A shared mark for adjacent runs gives the same time throughout that interval. Only equal gaps over a 100 cm span are included. For repeated geometries the largest history count wins,
 with ties resolved by CSV order. A slash joins identical marks. The relative standard error describes the simulated current.</p>
 <ul id="notes"></ul>
-<a href="neutron-slide-rule.pdf" download>Download default PDF without edits</a>
+<a href="__PDF__" download>Download default PDF without edits</a>
 </details>
 </main>
 <div id="sheets">__SHEETS__</div>
@@ -182,7 +182,7 @@ input.max=data.bgMax;
 slider.max=1000*Math.log10(data.bgMax/data.bgMin);
 el('min-bg').textContent=input.min;
 el('max-bg').textContent=input.max;
-el('assumptions').textContent=data.mass+' g Pu-240 · 100 cm span · Effective area includes detector efficiency.';
+el('assumptions').textContent=fmt(data.source,8)+' n/s source · 100 cm span · Effective area includes detector efficiency.';
 el('source').textContent=data.cases.length+' geometries from the dashboard CSV. Detector current is scaled by '+
   fmt(data.source,8)+' neutrons/s.';
 // Angle is affine in log(time). This is also log-linear interpolation of signal.
@@ -202,7 +202,7 @@ function render(){
   geometry.setAttribute('aria-valuetext',c.d+' cm');
   if(!editing)rotate('disc',c.angle);
   el('calibration').textContent=c.bounds?'Interpolated · '+c.bounds.map(run=>run.d).join('–')+' cm':'Simulated';
-  el('signal').textContent=fmt(c.signal,4)+' counts/s';
+  el('signal').textContent=fmt(c.signal,4)+' n/s';
   el('error').textContent=c.bounds?'—':c.rse===null?'Unavailable':fmt(c.rse)+'%';
   el('histories').textContent=c.bounds?'—':fmt(c.histories,15);
   const runs=c.bounds||[c],messages=[];
@@ -215,12 +215,12 @@ function render(){
   el('arm').style.display=valid?'':'none';
   if(!valid){
     el('time').textContent='—';
-    el('seconds').textContent=thickness.validity.valid?'Enter '+input.min+' to '+input.max+' counts/s.':
+    el('seconds').textContent=thickness.validity.valid?'Enter '+input.min+' to '+input.max+' n/s.':
       'Enter a thickness from '+geometry.min+' to '+geometry.max+' cm.';
     return;
   }
   slider.value=Math.round(1000*Math.log10(b/data.bgMin));
-  slider.setAttribute('aria-valuetext',fmt(b,5)+' counts per second');
+  slider.setAttribute('aria-valuetext',fmt(b,5)+' neutrons per second');
   rotate('arm',c.angle+data.pitch*Math.log10(b));
   const t=c.seconds*b;
   const [unit,divisor]=t>=86400?['days',86400]:t>=3600?['h',3600]:t>=120?['min',60]:['s',1];

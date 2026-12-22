@@ -3684,12 +3684,7 @@ return Plotly;
 </div></header>
 <main>
 <section class="row source">
-<div><h2>Source scaling</h2><p>Pu-240 spontaneous fission · <span id="yield"></span> n/s per gram</p></div>
-<div class="controls">
-<label>Pu-240 mass (g) <input type="number" id="mass" min="0" step="any" required></label>
-<label>Source rate (n/s) <input type="number" id="rate" min="0" step="any" required></label>
-<button id="resetSource">Reset source</button>
-</div>
+<h2>Source rate · <span id="sourceRate"></span> n/s</h2>
 </section>
 <div class="row">
 <div class="controls">
@@ -3708,13 +3703,13 @@ return Plotly;
 <div><h2>Required measurement time vs BPOLY thickness</h2>
 <p><strong>t = 16b / s²</strong> gives the time in seconds for the expected total count to reach
 <strong>B + 4√B</strong>, where B = bt.</p>
-<p>Both the background rate b and the source signal s are in counts/s. The scaled detector current gives s,
+<p>Both the background rate b and the source signal s are in n/s. The scaled detector current gives s,
 assuming the effective area includes efficiency. Actual counts fluctuate, so detection is not guaranteed.</p></div>
 <div class="background">
-<label class="row">Background (counts/s)
-<input id="background" type="number" min="0.1" max="10" step="any" value="5" required></label>
-<input id="backgroundSlider" type="range" min="0" aria-label="Background counts per second, logarithmic scale">
-<div class="ends" aria-hidden="true"><span>0.1</span><span>1</span><span>10</span></div>
+<label class="row">Background (n/s)
+<input id="background" type="number" min="0.001" max="10" step="any" value="5" required></label>
+<input id="backgroundSlider" type="range" min="0" aria-label="Background neutrons per second, logarithmic scale">
+<div class="ends" aria-hidden="true"><span>0.001</span><span>0.1</span><span>10</span></div>
 </div>
 </div>
 <div id="measurement" class="chart"></div>
@@ -3733,35 +3728,18 @@ assuming the effective area includes efficiency. Actual counts fluctuate, so det
 </section>
 </main>
 <script>
-const {runs, skipped, defaultMass, yieldPerGram} = {"runs": [{"run_name": "payload_Ra50.0_d00.0_Rb50.0_1e5x100", "Ra": 50.0, "d": 0.0, "Rb": 50.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 0.0001843, "current_std": 4.328097069431814e-06, "current_rse_pct": 2.348397758780149, "flux": 0.00018459225800731275, "flux_std": 4.354152841418364e-06, "flux_rse_pct": 2.358794939951312, "runtime": 1.667523262, "report": "outputs/payload_Ra50.0_d00.0_Rb50.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra47.5_d05.0_Rb47.5_1e5x100", "Ra": 47.5, "d": 5.0, "Rb": 47.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 0.00011800000000000004, "current_std": 3.4670162993850967e-06, "current_rse_pct": 2.9381494062585554, "flux": 0.0001293090391908834, "flux_std": 3.820111730630952e-06, "flux_rse_pct": 2.954249567187473, "runtime": 2.6503540699999997, "report": "outputs/payload_Ra47.5_d05.0_Rb47.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra45.0_d10.0_Rb45.0_1e5x100", "Ra": 45.0, "d": 10.0, "Rb": 45.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 4.5400000000000026e-05, "current_std": 2.2402200469118723e-06, "current_rse_pct": 4.934405389673725, "flux": 4.973859189435602e-05, "flux_std": 2.44033396147087e-06, "flux_rse_pct": 4.906318953809751, "runtime": 2.611749794, "report": "outputs/payload_Ra45.0_d10.0_Rb45.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra42.5_d15.0_Rb42.5_1e5x100", "Ra": 42.5, "d": 15.0, "Rb": 42.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 1.4900000000000017e-05, "current_std": 1.1848794849854515e-06, "current_rse_pct": 7.952211308627183, "flux": 1.6509124743210164e-05, "flux_std": 1.307177752877012e-06, "flux_rse_pct": 7.917910690054148, "runtime": 2.770452344, "report": "outputs/payload_Ra42.5_d15.0_Rb42.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra40.0_d20.0_Rb40.0_1e5x100", "Ra": 40.0, "d": 20.0, "Rb": 40.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 5.400000000000006e-06, "current_std": 7.709367252527498e-07, "current_rse_pct": 14.276606023199054, "flux": 5.829751521143487e-06, "flux_std": 8.381540023330729e-07, "flux_rse_pct": 14.377182274291371, "runtime": 4.6181187889999995, "report": "outputs/payload_Ra40.0_d20.0_Rb40.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra37.5_d25.0_Rb37.5_1e5x100", "Ra": 37.5, "d": 25.0, "Rb": 37.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 1.1e-06, "current_std": 3.144660377352202e-07, "current_rse_pct": 28.587821612292743, "flux": 1.2637371226290677e-06, "flux_std": 3.63189170744203e-07, "flux_rse_pct": 28.739297456786538, "runtime": 3.6288250459999998, "report": "outputs/payload_Ra37.5_d25.0_Rb37.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra35.0_d30.0_Rb35.0_1e6x100", "Ra": 35.0, "d": 30.0, "Rb": 35.0, "R_total": 100.0, "n_particles": 1000000, "n_cycles": 100, "n_histories": 100000000, "current": 9.099999999999992e-07, "current_std": 1.0059921480907312e-07, "current_rse_pct": 11.054858770227824, "flux": 1.0053687509876312e-06, "flux_std": 1.1266902230010878e-07, "flux_rse_pct": 11.206736054748824, "runtime": 23.890215112, "report": "outputs/payload_Ra35.0_d30.0_Rb35.0_1e6x100/statepoint.100.html"}, {"run_name": "payload_Ra32.5_d35.0_Rb32.5_1e6x100", "Ra": 32.5, "d": 35.0, "Rb": 32.5, "R_total": 100.0, "n_particles": 1000000, "n_cycles": 100, "n_histories": 100000000, "current": 3.200000000000001e-07, "current_std": 5.8396070159737726e-08, "current_rse_pct": 18.24877192491803, "flux": 3.5446197762399444e-07, "flux_std": 6.476378486005793e-08, "flux_rse_pct": 18.27101041814926, "runtime": 25.774319146, "report": "outputs/payload_Ra32.5_d35.0_Rb32.5_1e6x100/statepoint.100.html"}, {"run_name": "payload_Ra30.0_d40.0_Rb30.0_1e7x100", "Ra": 30.0, "d": 40.0, "Rb": 30.0, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 1.6900000000000007e-07, "current_std": 1.3385881300154193e-08, "current_rse_pct": 7.920639822576442, "flux": 1.9241691321692942e-07, "flux_std": 1.511628507295808e-08, "flux_rse_pct": 7.856006429079387, "runtime": 237.804813212, "report": "outputs/payload_Ra30.0_d40.0_Rb30.0_1e7x100/statepoint.100.html"}, {"run_name": "payload_Ra27.5_d45.0_Rb27.5_1e7x100", "Ra": 27.5, "d": 45.0, "Rb": 27.5, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 7.599999999999994e-08, "current_std": 8.179797730328726e-09, "current_rse_pct": 10.762891750432543, "flux": 8.954571810775456e-08, "flux_std": 9.705116585776203e-09, "flux_rse_pct": 10.838169362936574, "runtime": 245.092006388, "report": "outputs/payload_Ra27.5_d45.0_Rb27.5_1e7x100/statepoint.100.html"}, {"run_name": "payload_Ra25.0_d50.0_Rb25.0_1e7x100", "Ra": 25.0, "d": 50.0, "Rb": 25.0, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 4.599999999999997e-08, "current_std": 7.577211981602562e-09, "current_rse_pct": 16.47219996000558, "flux": 5.6286476815380006e-08, "flux_std": 9.814338968900224e-09, "flux_rse_pct": 17.436406618753768, "runtime": 245.651053635, "report": "outputs/payload_Ra25.0_d50.0_Rb25.0_1e7x100/statepoint.100.html"}], "skipped": [], "defaultMass": 60, "yieldPerGram": 1020};
+const {runs, skipped, sourceRate} = {"runs": [{"run_name": "payload_Ra50.0_d00.0_Rb50.0_1e5x100", "Ra": 50.0, "d": 0.0, "Rb": 50.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 0.0001843, "current_std": 4.328097069431814e-06, "current_rse_pct": 2.348397758780149, "flux": 0.00018459225800731275, "flux_std": 4.354152841418364e-06, "flux_rse_pct": 2.358794939951312, "runtime": 1.667523262, "report": "outputs/payload_Ra50.0_d00.0_Rb50.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra47.5_d05.0_Rb47.5_1e5x100", "Ra": 47.5, "d": 5.0, "Rb": 47.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 0.00011800000000000004, "current_std": 3.4670162993850967e-06, "current_rse_pct": 2.9381494062585554, "flux": 0.0001293090391908834, "flux_std": 3.820111730630952e-06, "flux_rse_pct": 2.954249567187473, "runtime": 2.6503540699999997, "report": "outputs/payload_Ra47.5_d05.0_Rb47.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra45.0_d10.0_Rb45.0_1e5x100", "Ra": 45.0, "d": 10.0, "Rb": 45.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 4.5400000000000026e-05, "current_std": 2.2402200469118723e-06, "current_rse_pct": 4.934405389673725, "flux": 4.973859189435602e-05, "flux_std": 2.44033396147087e-06, "flux_rse_pct": 4.906318953809751, "runtime": 2.611749794, "report": "outputs/payload_Ra45.0_d10.0_Rb45.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra42.5_d15.0_Rb42.5_1e5x100", "Ra": 42.5, "d": 15.0, "Rb": 42.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 1.4900000000000017e-05, "current_std": 1.1848794849854515e-06, "current_rse_pct": 7.952211308627183, "flux": 1.6509124743210164e-05, "flux_std": 1.307177752877012e-06, "flux_rse_pct": 7.917910690054148, "runtime": 2.770452344, "report": "outputs/payload_Ra42.5_d15.0_Rb42.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra40.0_d20.0_Rb40.0_1e5x100", "Ra": 40.0, "d": 20.0, "Rb": 40.0, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 5.400000000000006e-06, "current_std": 7.709367252527498e-07, "current_rse_pct": 14.276606023199054, "flux": 5.829751521143487e-06, "flux_std": 8.381540023330729e-07, "flux_rse_pct": 14.377182274291371, "runtime": 4.6181187889999995, "report": "outputs/payload_Ra40.0_d20.0_Rb40.0_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra37.5_d25.0_Rb37.5_1e5x100", "Ra": 37.5, "d": 25.0, "Rb": 37.5, "R_total": 100.0, "n_particles": 100000, "n_cycles": 100, "n_histories": 10000000, "current": 1.1e-06, "current_std": 3.144660377352202e-07, "current_rse_pct": 28.587821612292743, "flux": 1.2637371226290677e-06, "flux_std": 3.63189170744203e-07, "flux_rse_pct": 28.739297456786538, "runtime": 3.6288250459999998, "report": "outputs/payload_Ra37.5_d25.0_Rb37.5_1e5x100/statepoint.100.html"}, {"run_name": "payload_Ra35.0_d30.0_Rb35.0_1e6x100", "Ra": 35.0, "d": 30.0, "Rb": 35.0, "R_total": 100.0, "n_particles": 1000000, "n_cycles": 100, "n_histories": 100000000, "current": 9.099999999999992e-07, "current_std": 1.0059921480907312e-07, "current_rse_pct": 11.054858770227824, "flux": 1.0053687509876312e-06, "flux_std": 1.1266902230010878e-07, "flux_rse_pct": 11.206736054748824, "runtime": 23.890215112, "report": "outputs/payload_Ra35.0_d30.0_Rb35.0_1e6x100/statepoint.100.html"}, {"run_name": "payload_Ra32.5_d35.0_Rb32.5_1e6x100", "Ra": 32.5, "d": 35.0, "Rb": 32.5, "R_total": 100.0, "n_particles": 1000000, "n_cycles": 100, "n_histories": 100000000, "current": 3.200000000000001e-07, "current_std": 5.8396070159737726e-08, "current_rse_pct": 18.24877192491803, "flux": 3.5446197762399444e-07, "flux_std": 6.476378486005793e-08, "flux_rse_pct": 18.27101041814926, "runtime": 25.774319146, "report": "outputs/payload_Ra32.5_d35.0_Rb32.5_1e6x100/statepoint.100.html"}, {"run_name": "payload_Ra30.0_d40.0_Rb30.0_1e7x100", "Ra": 30.0, "d": 40.0, "Rb": 30.0, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 1.6900000000000007e-07, "current_std": 1.3385881300154193e-08, "current_rse_pct": 7.920639822576442, "flux": 1.9241691321692942e-07, "flux_std": 1.511628507295808e-08, "flux_rse_pct": 7.856006429079387, "runtime": 237.804813212, "report": "outputs/payload_Ra30.0_d40.0_Rb30.0_1e7x100/statepoint.100.html"}, {"run_name": "payload_Ra27.5_d45.0_Rb27.5_1e7x100", "Ra": 27.5, "d": 45.0, "Rb": 27.5, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 7.599999999999994e-08, "current_std": 8.179797730328726e-09, "current_rse_pct": 10.762891750432543, "flux": 8.954571810775456e-08, "flux_std": 9.705116585776203e-09, "flux_rse_pct": 10.838169362936574, "runtime": 245.092006388, "report": "outputs/payload_Ra27.5_d45.0_Rb27.5_1e7x100/statepoint.100.html"}, {"run_name": "payload_Ra25.0_d50.0_Rb25.0_1e7x100", "Ra": 25.0, "d": 50.0, "Rb": 25.0, "R_total": 100.0, "n_particles": 10000000, "n_cycles": 100, "n_histories": 1000000000, "current": 4.599999999999997e-08, "current_std": 7.577211981602562e-09, "current_rse_pct": 16.47219996000558, "flux": 5.6286476815380006e-08, "flux_std": 9.814338968900224e-09, "flux_rse_pct": 17.436406618753768, "runtime": 245.651053635, "report": "outputs/payload_Ra25.0_d50.0_Rb25.0_1e7x100/statepoint.100.html"}], "skipped": [], "sourceRate": 100000};
 const el = id => document.getElementById(id);
 const dimensions = {d:'Shield thickness', Ra:'Source to shield', Rb:'Shield to detector',
   R_total:'Total distance', n_particles:'Particles per cycle', n_cycles:'Cycles', n_histories:'Histories'};
 const distance = key => ['d','Ra','Rb','R_total'].includes(key);
 const format = value => value.toLocaleString('en-US',{maximumSignificantDigits:6});
 const unit = key => distance(key) ? ' cm' : '';
-const mass=el('mass'), rate=el('rate');
-el('yield').textContent=format(yieldPerGram);
-function convert(input, output, factor) {
-  const value=input.valueAsNumber*factor;
-  output.value=value>=0 && Number.isFinite(value) ? Number(value.toPrecision(12)) : '';
-  render();
-}
-mass.oninput=()=>convert(mass,rate,yieldPerGram);
-rate.oninput=()=>convert(rate,mass,1/yieldPerGram);
-function resetSource(){
-  mass.value=defaultMass;
-  mass.oninput();
-}
-el('resetSource').onclick=resetSource;
-
-// Scale a copy on every render so edits never compound or change the CSV data.
-function scaledRun(run, sourceRate) {
-  const row={...run};
+el('sourceRate').textContent=format(sourceRate);
+for(const run of runs){
   for(const key of ['current','current_std','flux','flux_std']){
-    row[key]=run[key]==null || !(sourceRate>=0) ? null : run[key]*sourceRate;
+    if(run[key]!=null) run[key]*=sourceRate;
   }
-  return row;
 }
 const filters = [];
 for (const [key,label] of Object.entries(dimensions)) {
@@ -3811,7 +3789,7 @@ function plotMeasurement(){
   const valid=background.validity.valid && Number.isFinite(b);
   if(valid){
     backgroundSlider.value=fromRate(b);
-    backgroundSlider.setAttribute('aria-valuetext',format(b)+' counts per second');
+    backgroundSlider.setAttribute('aria-valuetext',format(b)+' neutrons per second');
   }
   const groups=new Map(), group=el('group').value;
   let missing=0;
@@ -3823,8 +3801,8 @@ function plotMeasurement(){
     if(!groups.has(r[group]))groups.set(r[group],[]);
     groups.get(r[group]).push({...r,measurement});
   }
-  el('measurementNote').textContent=!valid?'Enter a background rate from '+background.min+' to '+background.max+' counts/s.':
-    missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the source rate and detector current.':'';
+  el('measurementNote').textContent=!valid?'Enter a background rate from '+background.min+' to '+background.max+' n/s.':
+    missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the detector current.':'';
   plot('measurement',['measurement'],groups);
 }
 function plot(id, metrics, groups) {
@@ -3857,8 +3835,8 @@ function plot(id, metrics, groups) {
       if(measuring){
         trace.customdata=rows.map(r=>[duration(r.measurement),r.current,background.valueAsNumber,r.Ra,r.Rb]);
         trace.hovertemplate='BPOLY %{x} cm · gaps %{customdata[3]} / %{customdata[4]} cm'+
-          '<br>Expected time <b>%{customdata[0]}</b><br>Signal %{customdata[1]:.5g} counts/s'+
-          '<br>Background %{customdata[2]} counts/s<extra></extra>';
+          '<br>Expected time <b>%{customdata[0]}</b><br>Signal %{customdata[1]:.5g} n/s'+
+          '<br>Background %{customdata[2]} n/s<extra></extra>';
       }
       if(score && k) trace.error_y={type:'data',array:rows.map(r=>k*r[key+'_std']),width:4,thickness:1.4};
       traces.push(trace);
@@ -3933,9 +3911,8 @@ function table(){
 }
 function render(){
   const axis=el('axis').value, group=el('group').value;
-  const sourceRate=rate.valueAsNumber;
   const selected=runs.filter(r=>filters.every(({key,select})=>!select.value||r[key]===Number(select.value)));
-  visible=selected.map(r=>scaledRun(r,sourceRate));
+  visible=selected;
   visible.sort((a,b)=>a[group]-b[group]||a[axis]-b[axis]);
   const groups=new Map();
   for(const r of visible) {
@@ -3950,9 +3927,7 @@ function render(){
   else if(!visible.length) notes.push('No runs match these filters.');
   if(selected.some(r=>r.flux==null)) notes.push('Some runs have no flux score.');
   const zeros=selected.filter(r=>r.current===0 || r.flux===0);
-  if(!(sourceRate>=0)) notes.push('Enter a nonnegative mass or source rate to display scaled scores.');
-  else if(sourceRate===0 && el('scale').value==='log') notes.push('Switch to linear scale to see scores at zero source rate.');
-  else if(zeros.length){
+  if(zeros.length){
     const where=zeros.length===1?'at d = '+format(zeros[0].d)+' cm':'in '+zeros.length+' runs';
     notes.push('Zero scores '+where+' have undefined relative error.'+
       (el('scale').value==='log'?' Switch to linear scale to see them.':''));
@@ -3967,7 +3942,7 @@ function render(){
   table();
 }
 document.querySelectorAll('select').forEach(s=>s.onchange=render);
-resetSource();
+render();
 </script>
 </body>
 </html>

@@ -1,15 +1,18 @@
 """Build the A4 slide rule and offline interactive viewer from the dashboard CSV.
 
 Run python3 postprocess.py after new OpenMC runs, then python3 build_rotary.py.
+Case 1 uses neutron-slide-rule.pdf and .html. Case 2 adds the suffix -case2.
 Only Matplotlib and the CSV are needed to regenerate the rule itself.
 """
 import argparse
 import csv
 from dataclasses import asdict, dataclass
 from io import StringIO
+from itertools import groupby
 import json
 import math
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 import warnings
@@ -20,13 +23,11 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle, Polygon, Rectangle
 
-from python.source import BG_MIN, BG_MAX, PU240_N_PER_S_PER_G
+from python.source import BG_MIN, BG_MAX, SOURCE_RATE as SOURCE
 
 ROOT = Path(__file__).resolve().parent
 FIGURES = ROOT / "figures"
 NAME = "neutron-slide-rule"
-MASS = 60
-SOURCE = MASS * PU240_N_PER_S_PER_G
 PT = 72 / 25.4  # Drawing coordinates and type sizes below are in mm.
 INK, BLUE, RED, ORANGE = "#162532", "#005d9c", "#c91829", "#c5430a"
 GRAY, LIGHT, WASH = "#536777", "#a4b4bf", "#f2f8fc"
@@ -37,15 +38,15 @@ GRAY, LIGHT, WASH = "#536777", "#a4b4bf", "#f2f8fc"
 FRONT_PLATE = [
     # x, y, text, size (mm), colour, bold
     (0, -39, "BACKGROUND", 4, BLUE, True),
-    (0, -33, "counts/s", 3.6, BLUE, False),
+    (0, -33, "n/s", 3.6, BLUE, False),
 
     (-26, -21, "ASSUMPTIONS", 3.6, INK, True),
-    (-26, -15, f"Pu-240 {MASS} g", 3.3, INK, False),
+    (-26, -15, f"Source {SOURCE:,} n/s", 3.3, INK, False),
     (-26, -10, "r₁ = r₂ = (100 − d)/2", 3.3, INK, False),
     (-26, -5, "All lengths in cm", 3.3, INK, False),
     (-26, 1.5, "Count time assumes a signal", 3, INK, False),
     (-26, 6, "of 4√B above background B.", 3, INK, False),
-    (-26, 10.5, "B = bt (b in counts/s, t in s).", 3, INK, False),
+    (-26, 10.5, "B = bt (b in n/s, t in s).", 3, INK, False),
 
     (26, -9, "Expected time", 3.8, INK, True),
     (26, -2, "s  ·  m  ·  h  ·  d", 3.5, GRAY, False),
@@ -81,6 +82,7 @@ class Case:
     histories: int
     signal: float
     rse: float | None
+    case_id: int = 1
 
     @property
     def seconds(self):
@@ -88,8 +90,19 @@ class Case:
         return (4 / self.signal) ** 2
 
 
-def read_cases(path):
-    """Keep one run per linked geometry. Repeated simulations may share seeds."""
+def case_number(row):
+    """Use the CSV case or the payload prefix. Unnumbered legacy runs are case 1."""
+    prefix = re.match(r"payload(\d+)_", row.get("run_name") or "")
+    number = int(row.get("case") or (prefix[1] if prefix else 1))
+    if number not in (1, 2):
+        raise ValueError(f"expected case 1 or 2, found {number}")
+    if prefix and int(prefix[1]) != number:
+        raise ValueError(f"case {number} disagrees with run name {row['run_name']}")
+    return number
+
+
+def read_cases(path, case_ids=None):
+    """Keep one run per case and linked geometry. Repeats may share seeds."""
     selected = {}
     notes = []
     with path.open(encoding="utf-8-sig", newline="") as f:
@@ -103,6 +116,9 @@ def read_cases(path):
             raise ValueError(f"{path} lacks dashboard columns {', '.join(sorted(missing))}")
         for line, row in enumerate(reader, 2):
             try:
+                number = case_number(row)
+                if case_ids is not None and number not in case_ids:
+                    continue
                 a, b, d, current = (float(row[k]) for k in ("Ra", "Rb", "d", "current"))
                 # Older or custom CSVs may have only the total history count.
                 n = int(row["n_particles"]) * int(row["n_cycles"]) if has_counts else int(row["n_histories"])
@@ -114,21 +130,26 @@ def read_cases(path):
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{path}, line {line}: {exc}") from exc
             if not (math.isclose(a, b, abs_tol=1e-6) and math.isclose(a+b+d, 100, abs_tol=1e-6)):
-                notes.append(f"Skipped {a:g} / {d:g} / {b:g} cm outside the linked 100 cm geometry.")
+                notes.append((number, f"Skipped {a:g} / {d:g} / {b:g} cm outside the linked 100 cm geometry."))
                 continue
-            if d in selected:
-                old = selected[d].histories
-                notes.append(f"d = {d:g} cm repeated. Kept {max(old,n):,} histories "
-                             f"and skipped {min(old,n):,} (first row wins ties).")
+            key = (number, d)
+            if key in selected:
+                old = selected[key].histories
+                notes.append((number, f"d = {d:g} cm repeated. Kept {max(old,n):,} histories "
+                              f"and skipped {min(old,n):,} (first row wins ties)."))
                 if n <= old:
                     continue
-            selected[d] = Case(d, a, n, current * SOURCE, rse)
+            selected[key] = Case(d, a, n, current * SOURCE, rse, number)
     cases = []
-    for d, case in sorted(selected.items()):
+    for (number, d), case in sorted(selected.items()):
         if not case.signal:
-            notes.append(f"No mark for d = {d:g} cm because the detector current was zero.")
+            notes.append((number, f"No mark for d = {d:g} cm because the detector current was zero."))
         else:
             cases.append(case)
+    missing = set(case_ids or []) - {c.case_id for c in cases}
+    if missing:
+        raise ValueError(f"No positive currents for case {', '.join(map(str, sorted(missing)))} "
+                         "with equal gaps and a 100 cm total distance.")
     if not cases:
         raise ValueError("No positive currents for equal gaps and a 100 cm total distance. "
                          "Check the runs and regenerate figures/results.csv with postprocess.py.")
@@ -289,7 +310,7 @@ def rotor(ax, scale):
         r = 58.8 if label else 61.5 if major else 63.4
         line(ax, polar(a, r), polar(a, 65.6), BLUE, .36 if label else .21)
         if label:
-            radial(ax, a, 54, label, min(3.5, scale.pitch/8), BLUE, b == 1)
+            radial(ax, a, 54, label, min(3.5, scale.pitch/8, 14/len(label)), BLUE, b == 1)
     ax.add_patch(Polygon([(0, -65.9), (-1.65, -60.7), (1.65, -60.7)], fc=RED, zorder=3))
     line(ax, (-36, DIVIDER_Y), (36, DIVIDER_Y), LIGHT)
     bore(ax)
@@ -302,11 +323,12 @@ def cursor(ax, *, horizontal=False):
     bore(ax)
 
 
-def sheet(number, title):
+def sheet(number, title, case_id):
     fig = Figure(figsize=(210/25.4, 297/25.4))
     ax = axes(fig, 105, 148.5, 210, 297)
     ax.set(xlim=(0, 210), ylim=(297, 0))
-    text(ax, 12, 15, "NEUTRON COUNT TIME    /    PAPER PROTOTYPE", 3.45, BLUE, True, align="left")
+    text(ax, 12, 15, f"NEUTRON COUNT TIME    /    CASE {case_id}    /    PAPER PROTOTYPE",
+         3.45, BLUE, True, align="left")
     text(ax, 190, 15, f"{number} / 2", 3.45, BLUE, True)
     line(ax, (12, 20), (198, 20), LIGHT)
     text(ax, 12, 27, title, 5, INK, True, align="left")
@@ -331,8 +353,9 @@ def figure_svg(fig, prefix=""):
 
 def print_sheets(path, cases, scale, example):
     """Render the PDF and return the same two sheets for printing live HTML edits."""
-    with PdfPages(path, metadata={"Title": "Neutron count time", "CreationDate": None}) as pdf:
-        fig, page = sheet(1, "A    Fixed base    /    Ø190 mm")
+    title = f"Neutron count time · Case {example.case_id}"
+    with PdfPages(path, metadata={"Title": title, "CreationDate": None}) as pdf:
+        fig, page = sheet(1, "A    Fixed base    /    Ø190 mm", example.case_id)
         ax = axes(fig, 105, 130, 194, 194)
         base(ax, cases, scale)
         text(ax, 0, -10, "A     FIXED BASE    ·    Ø190 mm", 4, INK, True)
@@ -352,7 +375,7 @@ def print_sheets(path, cases, scale, example):
         first = figure_svg(fig, "sheet1-")
         pdf.savefig(fig)
 
-        fig, page = sheet(2, "B    Rotating disc    /    Ø132 mm")
+        fig, page = sheet(2, "B    Rotating disc    /    Ø132 mm", example.case_id)
         disc = axes(fig, 105, 102, 135, 135, "disc")
         rotor(disc, scale)
         text(page, 12, 177, "C    Clear cursor    /    12 × 108 mm", 4.4, INK, True, align="left")
@@ -366,17 +389,17 @@ def print_sheets(path, cases, scale, example):
         instructions = [
             "Cut A and B from cardstock. Punch a 3 mm hole at each cross, including the one on the film.",
             "Stack A, B, then C face up. Fit a 3 mm split pin loosely so B and C rotate independently.",
-            "Hold A still. Turn B until the red arrow at 1 count/s points to the chosen thickness on A.",
-            f"Hold B still. Align C with the background on B ({BG_MIN}–{BG_MAX} counts/s). Read the time on A along the line.",
+            "Hold A still. Turn B until the red arrow at 1 n/s points to the chosen thickness on A.",
+            f"Hold B still. Align C with the background on B ({BG_MIN}–{BG_MAX} n/s). Read the time on A along the line.",
         ]
         for i, instruction in enumerate(instructions, 1):
             text(page, 12, 210+6*i, f"{i}    {instruction}", 3.4, align="left")
-        check = (f"Check    {example.gap:g} / {example.d:g} / {example.gap:g} cm at 5 counts/s "
+        check = (f"Check    {example.gap:g} / {example.d:g} / {example.gap:g} cm at 5 n/s "
                  f"gives about {example.seconds*5:.3g} s.")
         text(page, 12, 242, check, 3.6, BLUE, True, align="left")
         line(page, (12, 247), (198, 247), LIGHT)
         text(page, 12, 253, "Model assumptions", 3.8, INK, True, align="left")
-        text(page, 12, 260, f"{MASS} g Pu-240 at {PU240_N_PER_S_PER_G:,} n/s per gram. Effective area includes "
+        text(page, 12, 260, f"Source rate {SOURCE:,} n/s. Effective area includes "
              "efficiency. Two equal gaps over a 100 cm span.", 3.25, align="left")
         text(page, 12, 266, "The expected total reaches B + 4√B for background B over the same interval. "
              "Detection is not guaranteed.", 3.25, align="left")
@@ -397,15 +420,24 @@ def wheel_svg(cases, scale):
     return figure_svg(fig)
 
 
-def build(csv_path, out_dir):
-    cases, notes = read_cases(csv_path)
+def build(csv_path, out_dir, case_ids=None):
+    cases, notes = read_cases(csv_path, case_ids)
+    for number, note in notes:
+        print(f"Case {number} — {note}", file=sys.stderr)
+    for number, group in groupby(cases, key=lambda c: c.case_id):
+        build_rule(csv_path, out_dir, number, list(group), [note for n, note in notes if n == number])
+
+
+def build_rule(csv_path, out_dir, number, cases, notes):
+    name = NAME if number == 1 else f"{NAME}-case{number}"
     scale = Scale.for_cases(cases)
     example = min(cases, key=lambda c: abs(c.d - 15))
-    data = dict(cases=[dict(asdict(c), seconds=c.seconds, angle=scale.angle(c.seconds)) for c in cases],
-                notes=notes, pitch=scale.pitch, initial=cases.index(example), mass=MASS,
+    data = dict(case=number, cases=[dict(asdict(c), seconds=c.seconds, angle=scale.angle(c.seconds)) for c in cases],
+                notes=notes, pitch=scale.pitch, initial=cases.index(example),
                 source=SOURCE, bgMin=BG_MIN, bgMax=BG_MAX, plate=FRONT_PLATE,
                 dividerY=DIVIDER_Y)
     template = (ROOT / "python/rotary_template.html").read_text(encoding="utf-8")
+    template = template.replace("__CASE__", str(number)).replace("__PDF__", f"{name}.pdf")
     page = template.replace("__RED__", RED).replace("__DATA__", json.dumps(data, allow_nan=False).replace("<", r"\u003c"))
     out_dir.mkdir(parents=True, exist_ok=True)
     font = print_font()
@@ -416,29 +448,29 @@ def build(csv_path, out_dir):
         "mathtext.it": font + ":italic", "mathtext.bf": font + ":bold",
         "svg.hashsalt": NAME, "svg.fonttype": "path",
     }):
-        pdf = Path(work) / f"{NAME}.pdf"
-        html = Path(work) / f"{NAME}.html"
+        pdf = Path(work) / f"{name}.pdf"
+        html = Path(work) / f"{name}.html"
         sheets = print_sheets(pdf, cases, scale, example)
         page = page.replace("__SHEETS__", sheets).replace("__WHEEL__", wheel_svg(cases, scale))
         html.write_text(page, encoding="utf-8")
         for path in (pdf, html):
             path.replace(out_dir / path.name)
-    for note in notes:
-        print(note, file=sys.stderr)
-    print(f"{len(cases)} calibrated geometries from {csv_path}")
+    print(f"Case {number} — {len(cases)} calibrated geometries from {csv_path}")
     print(out_dir / pdf.name)
     print(out_dir / html.name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-c", "--case", type=int, choices=(1, 2), nargs="+", action="extend",
+                        help="Cases to build (default: all available in the CSV)")
     parser.add_argument("--csv", type=Path, default=FIGURES / "results.csv", help="Dashboard results CSV")
     parser.add_argument("--out-dir", type=Path, default=FIGURES, help="Destination for the PDF and HTML")
     args = parser.parse_args()
     if not args.csv.is_file():
         parser.error(f"Missing {args.csv}. Run python3 postprocess.py first.")
     try:
-        build(args.csv, args.out_dir)
+        build(args.csv, args.out_dir, args.case)
     except (OSError, ValueError, OverflowError, csv.Error) as exc:
         parser.error(str(exc))
 

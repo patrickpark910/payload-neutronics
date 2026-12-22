@@ -65,12 +65,7 @@ tr:hover{background:#effaf8}
 </div></header>
 <main>
 <section class="row source">
-<div><h2>Source scaling</h2><p>Pu-240 spontaneous fission · <span id="yield"></span> n/s per gram</p></div>
-<div class="controls">
-<label>Pu-240 mass (g) <input type="number" id="mass" min="0" step="any" required></label>
-<label>Source rate (n/s) <input type="number" id="rate" min="0" step="any" required></label>
-<button id="resetSource">Reset source</button>
-</div>
+<h2>Source rate · <span id="sourceRate"></span> n/s</h2>
 </section>
 <div class="row">
 <div class="controls">
@@ -89,13 +84,13 @@ tr:hover{background:#effaf8}
 <div><h2>Required measurement time vs BPOLY thickness</h2>
 <p><strong>t = 16b / s²</strong> gives the time in seconds for the expected total count to reach
 <strong>B + 4√B</strong>, where B = bt.</p>
-<p>Both the background rate b and the source signal s are in counts/s. The scaled detector current gives s,
+<p>Both the background rate b and the source signal s are in n/s. The scaled detector current gives s,
 assuming the effective area includes efficiency. Actual counts fluctuate, so detection is not guaranteed.</p></div>
 <div class="background">
-<label class="row">Background (counts/s)
+<label class="row">Background (n/s)
 <input id="background" type="number" min="__BG_MIN__" max="__BG_MAX__" step="any" value="5" required></label>
-<input id="backgroundSlider" type="range" min="0" aria-label="Background counts per second, logarithmic scale">
-<div class="ends" aria-hidden="true"><span>__BG_MIN__</span><span>1</span><span>__BG_MAX__</span></div>
+<input id="backgroundSlider" type="range" min="0" aria-label="Background neutrons per second, logarithmic scale">
+<div class="ends" aria-hidden="true"><span>__BG_MIN__</span><span>0.1</span><span>__BG_MAX__</span></div>
 </div>
 </div>
 <div id="measurement" class="chart"></div>
@@ -107,42 +102,25 @@ assuming the effective area includes efficiency. Actual counts fluctuate, so det
 <article><h2>Runtime</h2><p>Total OpenMC time in seconds</p><div id="runtime" class="chart"></div></article>
 </div>
 <section>
-<div class="row"><div><h2>Run details</h2><p>Each geometry uses the run with the most histories (particles per cycle × cycles).</p>
+<div class="row"><div><h2>Run details</h2><p>Within each case, each geometry uses the run with the most histories (particles per cycle × cycles).</p>
 <p>Distances in cm. Scaled scores show the mean ± one standard error.</p></div>
 <a class="download" href="figures/results.csv" download>↓ Per-source results (CSV)</a></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
 </section>
 </main>
 <script>
-const {runs, skipped, defaultMass, yieldPerGram} = __RESULTS__;
+const {runs, skipped, sourceRate} = __RESULTS__;
 const el = id => document.getElementById(id);
 const dimensions = {d:'Shield thickness', Ra:'Source to shield', Rb:'Shield to detector',
-  R_total:'Total distance', n_particles:'Particles per cycle', n_cycles:'Cycles', n_histories:'Histories'};
+  R_total:'Total distance', n_particles:'Particles per cycle', n_cycles:'Cycles', n_histories:'Histories', case:'Case'};
 const distance = key => ['d','Ra','Rb','R_total'].includes(key);
 const format = value => value.toLocaleString('en-US',{maximumSignificantDigits:6});
 const unit = key => distance(key) ? ' cm' : '';
-const mass=el('mass'), rate=el('rate');
-el('yield').textContent=format(yieldPerGram);
-function convert(input, output, factor) {
-  const value=input.valueAsNumber*factor;
-  output.value=value>=0 && Number.isFinite(value) ? Number(value.toPrecision(12)) : '';
-  render();
-}
-mass.oninput=()=>convert(mass,rate,yieldPerGram);
-rate.oninput=()=>convert(rate,mass,1/yieldPerGram);
-function resetSource(){
-  mass.value=defaultMass;
-  mass.oninput();
-}
-el('resetSource').onclick=resetSource;
-
-// Scale a copy on every render so edits never compound or change the CSV data.
-function scaledRun(run, sourceRate) {
-  const row={...run};
+el('sourceRate').textContent=format(sourceRate);
+for(const run of runs){
   for(const key of ['current','current_std','flux','flux_std']){
-    row[key]=run[key]==null || !(sourceRate>=0) ? null : run[key]*sourceRate;
+    if(run[key]!=null) run[key]*=sourceRate;
   }
-  return row;
 }
 const filters = [];
 for (const [key,label] of Object.entries(dimensions)) {
@@ -157,7 +135,7 @@ for (const [key,label] of Object.entries(dimensions)) {
   el('filters').append(field);
   filters.push({key,select});
 }
-el('group').value='R_total';
+el('group').value=new Set(runs.map(r=>r.case)).size>1?'case':'R_total';
 const reset = document.createElement('button');
 reset.textContent='Clear filters';
 reset.onclick=()=>{for(const f of filters) f.select.value=''; render()};
@@ -187,26 +165,35 @@ function duration(t){
   const [divisor,label]=t>=86400?[86400,'days']:t>=3600?[3600,'h']:t>=60?[60,'min']:[1,'s'];
   return format(t/divisor)+' '+label;
 }
+function groupRuns(rows){
+  // Keep each case on its own trace even when grouping by another dimension.
+  const groups=new Map(),group=el('group').value;
+  for(const r of rows){
+    const key=r.case+':'+r[group];
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(r);
+  }
+  return groups;
+}
 function plotMeasurement(){
   const b=background.valueAsNumber;
   const valid=background.validity.valid && Number.isFinite(b);
   if(valid){
     backgroundSlider.value=fromRate(b);
-    backgroundSlider.setAttribute('aria-valuetext',format(b)+' counts per second');
+    backgroundSlider.setAttribute('aria-valuetext',format(b)+' neutrons per second');
   }
-  const groups=new Map(), group=el('group').value;
+  const rows=[];
   let missing=0;
   for(const r of [...visible].sort((a,b)=>a.d-b.d)){
     // (s + b)t = bt + 4√(bt). Only positive signals have a finite solution.
     const t=valid && r.current>0 ? 16*b/r.current**2 : null;
     const measurement=Number.isFinite(t) && t>0 ? t : null;
     if(measurement==null)missing++;
-    if(!groups.has(r[group]))groups.set(r[group],[]);
-    groups.get(r[group]).push({...r,measurement});
+    rows.push({...r,measurement});
   }
-  el('measurementNote').textContent=!valid?'Enter a background rate from '+background.min+' to '+background.max+' counts/s.':
-    missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the source rate and detector current.':'';
-  plot('measurement',['measurement'],groups);
+  el('measurementNote').textContent=!valid?'Enter a background rate from '+background.min+' to '+background.max+' n/s.':
+    missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the detector current.':'';
+  plot('measurement',['measurement'],groupRuns(rows));
 }
 function plot(id, metrics, groups) {
   const measuring=id==='measurement';
@@ -216,8 +203,9 @@ function plot(id, metrics, groups) {
   const k=Number(el('interval').value);
   const traces=[];
   let index=0;
-  for(const [value,rows] of groups) {
-    const groupName=dimensions[group]+' '+format(value)+unit(group);
+  for(const rows of groups.values()) {
+    const caseName='Case '+rows[0].case;
+    const groupName=group==='case'?caseName:caseName+' · '+dimensions[group]+' '+format(rows[0][group])+unit(group);
     const xs=rows.map(r=>r[axis]);
     const connect=new Set(xs).size===xs.length;
     for(const key of metrics) {
@@ -237,9 +225,9 @@ function plot(id, metrics, groups) {
       };
       if(measuring){
         trace.customdata=rows.map(r=>[duration(r.measurement),r.current,background.valueAsNumber,r.Ra,r.Rb]);
-        trace.hovertemplate='BPOLY %{x} cm · gaps %{customdata[3]} / %{customdata[4]} cm'+
-          '<br>Expected time <b>%{customdata[0]}</b><br>Signal %{customdata[1]:.5g} counts/s'+
-          '<br>Background %{customdata[2]} counts/s<extra></extra>';
+        trace.hovertemplate=caseName+' · BPOLY %{x} cm · gaps %{customdata[3]} / %{customdata[4]} cm'+
+          '<br>Expected time <b>%{customdata[0]}</b><br>Signal %{customdata[1]:.5g} n/s'+
+          '<br>Background %{customdata[2]} n/s<extra></extra>';
       }
       if(score && k) trace.error_y={type:'data',array:rows.map(r=>k*r[key+'_std']),width:4,thickness:1.4};
       traces.push(trace);
@@ -271,7 +259,7 @@ function plot(id, metrics, groups) {
     modeBarButtonsToRemove:['lasso2d','select2d'],toImageButtonOptions:{filename:id,scale:2}});
 }
 
-const columns={run_name:'Run',Ra:'Ra',d:'d',Rb:'Rb',R_total:'Total',n_particles:'Particles / cycle',
+const columns={run_name:'Run',case:'Case',Ra:'Ra',d:'d',Rb:'Rb',R_total:'Total',n_particles:'Particles / cycle',
   n_cycles:'Cycles',current:'Current (n/s)',flux:'Flux score / s',runtime:'Time (s)'};
 let sortKey='d', order=1, visible=[];
 for(const [key,label] of Object.entries(columns)) {
@@ -314,15 +302,10 @@ function table(){
 }
 function render(){
   const axis=el('axis').value, group=el('group').value;
-  const sourceRate=rate.valueAsNumber;
   const selected=runs.filter(r=>filters.every(({key,select})=>!select.value||r[key]===Number(select.value)));
-  visible=selected.map(r=>scaledRun(r,sourceRate));
+  visible=selected;
   visible.sort((a,b)=>a[group]-b[group]||a[axis]-b[axis]);
-  const groups=new Map();
-  for(const r of visible) {
-    if(!groups.has(r[group])) groups.set(r[group],[]);
-    groups.get(r[group]).push(r);
-  }
+  const groups=groupRuns(visible);
   el('count').textContent=visible.length===runs.length?runs.length:visible.length+' / '+runs.length;
   el('histories').textContent=format(visible.reduce((n,r)=>n+r.n_histories,0));
   el('time').textContent=visible.reduce((n,r)=>n+r.runtime,0).toFixed(2)+' s';
@@ -331,9 +314,7 @@ function render(){
   else if(!visible.length) notes.push('No runs match these filters.');
   if(selected.some(r=>r.flux==null)) notes.push('Some runs have no flux score.');
   const zeros=selected.filter(r=>r.current===0 || r.flux===0);
-  if(!(sourceRate>=0)) notes.push('Enter a nonnegative mass or source rate to display scaled scores.');
-  else if(sourceRate===0 && el('scale').value==='log') notes.push('Switch to linear scale to see scores at zero source rate.');
-  else if(zeros.length){
+  if(zeros.length){
     const where=zeros.length===1?'at d = '+format(zeros[0].d)+' cm':'in '+zeros.length+' runs';
     notes.push('Zero scores '+where+' have undefined relative error.'+
       (el('scale').value==='log'?' Switch to linear scale to see them.':''));
@@ -348,7 +329,7 @@ function render(){
   table();
 }
 document.querySelectorAll('select').forEach(s=>s.onchange=render);
-resetSource();
+render();
 </script>
 </body>
 </html>

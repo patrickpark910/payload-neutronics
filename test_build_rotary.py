@@ -22,8 +22,8 @@ class RotaryTests(unittest.TestCase):
 
     def test_dashboard_example(self):
         (case,), _ = self.cases("42.5,15,42.5,0.0000149,10000000,7.95\n")
-        self.assertAlmostEqual(case.signal, 0.91188)
-        self.assertAlmostEqual(case.seconds * 5, 96.20875, places=4)
+        self.assertAlmostEqual(case.signal, 1.49)
+        self.assertAlmostEqual(case.seconds * 5, 80 / 1.49**2, places=4)
 
     def test_particle_cycle_product_overrides_stale_total(self):
         self.path.write_text(
@@ -34,6 +34,44 @@ class RotaryTests(unittest.TestCase):
         (case,), _ = rule.read_cases(self.path)
         self.assertEqual(case.histories, 15000)
         self.assertAlmostEqual(case.signal, 2e-6 * rule.SOURCE)
+
+    def test_case_selection_from_run_name_and_validation(self):
+        self.path.write_text(
+            "run_name,Ra,d,Rb,current,n_histories\n"
+            "payload_Ra40_d20_Rb40_1e3x10,40,20,40,1e-6,10000\n"
+            "payload2_Ra40_d20_Rb40_1e3x10,40,20,40,2e-6,10000\n"
+        )
+        (case,), _ = rule.read_cases(self.path, [2])
+        self.assertEqual(case.case_id, 2)
+        self.assertAlmostEqual(case.signal, 2e-6 * rule.SOURCE)
+        for number in (1, 3):
+            self.path.write_text(
+                "case,run_name,Ra,d,Rb,current,n_histories\n"
+                f"{number},payload2_Ra40_d20_Rb40_1e3x10,40,20,40,2e-6,10000\n"
+            )
+            with self.assertRaisesRegex(ValueError, "line 2"):
+                rule.read_cases(self.path)
+
+    def test_two_rules_keep_separate_calibrations_notes_and_pdf_links(self):
+        self.path.write_text(
+            "case,Ra,d,Rb,current,n_histories\n"
+            "2,40,20,40,2e-6,100\n"
+            "1,40,20,40,1e-6,500\n"
+            "2,40,20,40,3e-6,200\n"
+        )
+        out = self.path.parent / "both"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rule.build(self.path, out)
+        for number, suffix, current in ((1, "", 1e-6), (2, "-case2", 3e-6)):
+            name = "neutron-slide-rule" + suffix
+            html = (out / f"{name}.html").read_text()
+            data, _ = json.JSONDecoder().raw_decode(html.split("const data=", 1)[1])
+            self.assertEqual(data["case"], number)
+            self.assertEqual(len(data["cases"]), 1)
+            self.assertAlmostEqual(data["cases"][0]["signal"], current * rule.SOURCE)
+            self.assertEqual(len(data["notes"]), 1 if number == 2 else 0)
+            self.assertIn(f'href="{name}.pdf"', html)
+            self.assertTrue((out / f"{name}.pdf").read_bytes().startswith(b"%PDF"))
 
     def test_repeats_unlinked_zero_and_shared_marks(self):
         cases, notes = self.cases(
@@ -84,6 +122,8 @@ class RotaryTests(unittest.TestCase):
         html = (out / "neutron-slide-rule.html").read_text()
         data, _ = json.JSONDecoder().raw_decode(html.split("const data=", 1)[1])
         self.assertEqual(data["cases"][0]["d"], 12.5)
+        self.assertEqual(data["source"], 100_000)
+        self.assertEqual(data["bgMin"], 0.001)
         self.assertEqual(data["bgMax"], 10)
         self.assertEqual(data["plate"][0], list(rule.FRONT_PLATE[0]))
         self.assertIn("BPOLY THICKNESS [CM]", html)

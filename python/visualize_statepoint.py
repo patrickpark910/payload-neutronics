@@ -8,9 +8,9 @@ import warnings
 import openmc
 
 if __package__:
-    from .source import DEFAULT_PU240_MASS_G, DEFAULT_SOURCE_RATE, PU240_N_PER_S_PER_G
+    from .source import SOURCE_RATE
 else:  # Direct invocation of python/visualize_statepoint.py
-    from source import DEFAULT_PU240_MASS_G, DEFAULT_SOURCE_RATE, PU240_N_PER_S_PER_G
+    from source import SOURCE_RATE
 
 DETECTOR_TALLY = "Detector face current and flux"
 LEGACY_TALLY = "Neutrons entering detector front"
@@ -109,10 +109,7 @@ svg{width:100%;display:block}footer{margin-top:18px;overflow-wrap:anywhere}
 </template>
 <div class="grid">
 <section><h2>Source scaling</h2>
-<label>Pu-240 mass (g)<input type="number" min="0" step="any" id="mass"></label>
-<label>Source rate (neutrons/s)<input type="number" min="0" step="any" id="rate" value="__RATE__"></label>
-<p>Pu-240 spontaneous fission only · __YIELD__ n/s per gram
-(<a href="https://cdn.lanl.gov/files/m-app-to-neutron-multiplicity-counting_9ea55.pdf#page=51">LANL, Table 5.1</a>).</p>
+<p>Source rate · <strong>__RATE_LABEL__ n/s</strong></p>
 <dl aria-live="polite">
 <div><dt>Entries per hour</dt><dd id="hour"></dd></div>
 <div><dt>Current density (n/cm²/s)</dt><dd id="density"></dd></div>
@@ -147,15 +144,14 @@ for(const score of scores){
   card.querySelector('h2').textContent=score.title;
   card.querySelector('.estimate').id=score.id;
   const {mean,se}=score;
-  card.querySelector('.normalized').textContent=mean==null ? 'No flux tally in this statepoint.' :
-    fmt(mean)+' per source neutron · '+fmt(mean*1e6)+' per million';
+  card.querySelector('.normalized').textContent=mean==null ? 'No flux tally in this statepoint.' : 'Source · __RATE_LABEL__ n/s';
   card.querySelector('.relative').textContent=mean==null ? '' : mean===0 ?
     'Zero score · relative error undefined' : (100*se/Math.abs(mean)).toFixed(2)+'% relative standard error';
   el('scores').append(card);
   score.card=card;
 }
 function update(){
-  const k=Number(el('interval').value), rate=el('rate').valueAsNumber;
+  const k=Number(el('interval').value), rate=__RATE__;
   for(const {id,mean,se,card} of scores){
     const value=mean*rate, error=k*se*rate;
     const valid=mean!=null && rate>=0 && Number.isFinite(value) && Number.isFinite(error);
@@ -181,15 +177,7 @@ function update(){
   el('density').textContent=d.area?scaled(1/d.area):'—';
 }
 el('interval').onchange=update;
-function convert(input, output, factor){
-  const value=input.valueAsNumber*factor;
-  output.value=value>=0 && Number.isFinite(value) ? Number(value.toPrecision(12)) : '';
-  update();
-}
-const mass=el('mass'), rateInput=el('rate'), yieldPerGram=__YIELD__;
-mass.oninput=()=>convert(mass, rateInput, yieldPerGram);
-rateInput.oninput=()=>convert(rateInput, mass, 1/yieldPerGram);
-rateInput.oninput();
+update();
 if(d.boxes.Detector){
   const [lo,hi]=d.boxes.Detector;
   const width=hi[1]-lo[1], height=hi[2]-lo[2];
@@ -217,18 +205,15 @@ if(d.boxes.Shield){
 </script></html>"""
 
 
-def write_report(statepoint, source_rate=DEFAULT_SOURCE_RATE, output=None):
+def write_report(statepoint, output=None):
     """Write the interactive report and return the results used to render it."""
     output = output or statepoint.with_suffix(".html")
     if output.suffix.lower() != ".html":
         raise ValueError("Output must end in .html")
-    if not math.isfinite(source_rate) or source_rate < 0:
-        raise ValueError("Specify a finite nonnegative rate.")
     data = read_results(statepoint)
     payload = json.dumps(data, allow_nan=False).replace("<", r"\u003c")
-    page = PAGE.replace('__RATE__', str(source_rate)).replace('__YIELD__', str(PU240_N_PER_S_PER_G))
+    page = PAGE.replace('__RATE__', str(SOURCE_RATE)).replace('__RATE_LABEL__', f'{SOURCE_RATE:,}')
     output.write_text(page.replace("__DATA__", payload), encoding="utf-8")
-    print(f"Assumed Pu-240 spontaneous fission yield: {PU240_N_PER_S_PER_G} n/s per g of Pu-240")
     print(f"HTML report: {output.resolve()}")
     return data
 
@@ -237,11 +222,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statepoint", type=Path)
     parser.add_argument("-o", "--output", type=Path, help="Output .html file")
-    parser.add_argument("--source-rate", type=float, default=DEFAULT_SOURCE_RATE,
-                        help=f"Neutrons/s (default %(default)s for {DEFAULT_PU240_MASS_G} g Pu-240)")
-    args = parser.parse_args()
     try:
-        write_report(args.statepoint, args.source_rate, args.output)
+        write_report(args.statepoint, output=args.output)
     except (OSError, ValueError, LookupError, RuntimeError) as exc:
         parser.error(str(exc))
 
