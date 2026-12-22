@@ -33,6 +33,10 @@ details[open] .controls{padding-top:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
 article,section{background:white;border-radius:13px;min-width:0;border:1px solid #d9e4e5;padding:18px 20px}
 .chart{height:280px}
+.fit-toggle{cursor:pointer;color:#075e57;font-weight:600}
+.fit-toggle input{width:16px;height:16px;margin:0;accent-color:#08776e;cursor:pointer}
+#fitSummary:not(:empty){border-top:1px solid #d9e4e5;padding-top:9px}
+#fitSummary p+p{margin-top:4px}
 .measurement{grid-column:1/-1}
 .measurement .row>div:first-child{flex:1 1 420px}
 .measurement h2{margin-bottom:5px}
@@ -96,7 +100,13 @@ assuming the effective area includes efficiency. Actual counts fluctuate, so det
 <div id="measurement" class="chart"></div>
 <p id="measurementNote" role="status"></p>
 </article>
-<article><h2>Detector current</h2><p>Front-face entries per second (n/s)</p><div id="current" class="chart"></div></article>
+<article>
+<div class="row"><h2>Detector current</h2>
+<label class="fit-toggle"><input id="fitCurrent" type="checkbox">Exponential fit</label></div>
+<p>Front-face entries per second (n/s)</p>
+<div id="current" class="chart"></div>
+<div id="fitSummary" role="status"></div>
+</article>
 <article><h2>Detector flux</h2><p>OpenMC flux score per second, without area normalization</p><div id="flux" class="chart"></div></article>
 <article><h2>Relative standard error</h2><p>Monte Carlo uncertainty in the original per-source tallies</p><div id="uncertainty" class="chart"></div></article>
 <article><h2>Runtime</h2><p>Total OpenMC time in seconds</p><div id="runtime" class="chart"></div></article>
@@ -195,6 +205,29 @@ function plotMeasurement(){
     missing?'Measurement time is unavailable for '+missing+' of '+visible.length+' runs. Check the detector current.':'';
   plot('measurement',['measurement'],groupRuns(rows));
 }
+// Fit ln(I) = intercept + slope * x with equal weight per positive observation.
+function exponentialFit(rows, axis) {
+  const points=rows.filter(r=>Number.isFinite(r[axis]) && Number.isFinite(r.current) && r.current>0);
+  if(points.length<2) return null;
+  const xs=points.map(r=>r[axis]), ys=points.map(r=>Math.log(r.current));
+  const lo=Math.min(...xs), hi=Math.max(...xs);
+  if(lo===hi) return null;
+  const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
+  const mx=mean(xs), my=mean(ys);
+  let xx=0, xy=0, yy=0;
+  for(let i=0;i<xs.length;i++){
+    const dx=xs[i]-mx, dy=ys[i]-my;
+    xx+=dx*dx;
+    xy+=dx*dy;
+    yy+=dy*dy;
+  }
+  const slope=xy/xx, intercept=my-slope*mx;
+  const r2=ys.some(y=>y!==ys[0]) ? Math.min(1,xy*xy/(xx*yy)) : null;
+  const x=Array.from({length:101},(_,i)=>lo+(hi-lo)*i/100);
+  const y=x.map(v=>Math.exp(my+slope*(v-mx)));
+  return {x,y,slope,intercept,r2,n:points.length};
+}
+
 function plot(id, metrics, groups) {
   const measuring=id==='measurement';
   const axis=measuring?'d':el('axis').value, group=el('group').value;
@@ -202,12 +235,39 @@ function plot(id, metrics, groups) {
   const log=(score || measuring) && el('scale').value==='log';
   const k=Number(el('interval').value);
   const traces=[];
+  const fitting=id==='current' && el('fitCurrent').checked;
+  const summary=el('fitSummary');
+  if(id==='current') summary.replaceChildren();
+  if(fitting){
+    const method=document.createElement('p');
+    method.textContent=groups.size
+      ? 'Unweighted fit to ln(I) for positive currents only. I in n/s · x = '+dimensions[axis].toLowerCase()+unit(axis)
+      : 'No runs match the current filters.';
+    summary.append(method);
+  }
   let index=0;
   for(const rows of groups.values()) {
     const caseName='Case '+rows[0].case;
     const groupName=group==='case'?caseName:caseName+' · '+dimensions[group]+' '+format(rows[0][group])+unit(group);
     const xs=rows.map(r=>r[axis]);
     const connect=new Set(xs).size===xs.length;
+    const fit=fitting && exponentialFit(rows,axis);
+    if(fitting){
+      const entry=document.createElement('p');
+      const label=document.createElement('strong');
+      label.textContent=groupName;
+      label.style.color=colors[index%colors.length];
+      entry.append(label);
+      if(fit){
+        const sign=fit.slope<0?' − ':' + ';
+        const equation='I = exp('+fit.intercept.toPrecision(4)+sign+Math.abs(fit.slope).toPrecision(4)+'x)';
+        const quality=fit.r2===null?'undefined':fit.r2.toFixed(4);
+        entry.append(' · '+equation+' · R² for ln(I) = '+quality+' · '+fit.n+' used, '+(rows.length-fit.n)+' excluded');
+      }else{
+        entry.append(' · Need positive currents at two distinct x values.');
+      }
+      summary.append(entry);
+    }
     for(const key of metrics) {
       const ys=rows.map(r=>r[key]==null || (log && r[key]<=0) ? null : r[key]);
       if (ys.every(v=>v==null)) continue;
@@ -216,7 +276,7 @@ function plot(id, metrics, groups) {
       const name=metrics.length>1 ? series+(groups.size>1?' · '+groupName:'') : groupName;
       const trace={
         type:'scatter', name, x:xs, y:ys,
-        mode:connect?'lines+markers':'markers',
+        mode:connect && !fit?'lines+markers':'markers',
         line:{color,width:2,dash:key==='flux_rse_pct'?'dash':'solid'},
         marker:{size:8,color,symbol:key==='flux_rse_pct'?'diamond':'circle'},
         text:rows.map(r=>r.run_name),
@@ -231,6 +291,15 @@ function plot(id, metrics, groups) {
       }
       if(score && k) trace.error_y={type:'data',array:rows.map(r=>k*r[key+'_std']),width:4,thickness:1.4};
       traces.push(trace);
+      if(fit){
+        trace.legendgroup=groupName;
+        traces.push({
+          type:'scatter',mode:'lines',name:groupName+' fit',legendgroup:groupName,showlegend:false,
+          x:fit.x,y:fit.y,line:{color,width:2,dash:'dash'},
+          hovertemplate:groupName+' · Exponential fit<br>'+dimensions[axis]+' %{x:.5g}'+unit(axis)+
+            '<br>Current %{y:.5g} n/s<extra></extra>'
+        });
+      }
     }
     index++;
   }
@@ -329,6 +398,7 @@ function render(){
   table();
 }
 document.querySelectorAll('select').forEach(s=>s.onchange=render);
+el('fitCurrent').onchange=()=>plot('current',['current'],groupRuns(visible));
 render();
 </script>
 </body>
