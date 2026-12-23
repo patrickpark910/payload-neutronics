@@ -21,11 +21,11 @@ for i in "${!distances[@]}"; do
 #SBATCH --output=slurm/%x-%j.out
 
 # From the project root, run mkdir -p slurm && sbatch slurm/case${job}.slurm
-set -e  # Exit immediately if a command fails (non-zero exit status)
+set -e  
 
 module purge
 module load anaconda3/2025.6
-conda activate openmc
+conda activate openmc-env
 
 python3 main.py -c 1 -r1 $r -d $d -r2 $r -np 1e8
 EOF
