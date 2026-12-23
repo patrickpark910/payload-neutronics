@@ -13,7 +13,8 @@ python3 main.py -c 1 -r1 32.5 -d 35 -r2 32.5 -np 1e7
 python3 main.py -c 1 -r1 30.0 -d 40 -r2 30.0 -np 1e7
 python3 main.py -c 1 -r1 27.5 -d 45 -r2 27.5 -np 1e7
 python3 main.py -c 1 -r1 25.0 -d 50 -r2 25.0 -np 1e7
-python3 postprocess.py -c 1 
+python3 postprocess.py
+python3 plot_detection_time.py
 python3 build_rotary.py -c 1
 
 echo "All simulations complete."

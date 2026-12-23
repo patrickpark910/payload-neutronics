@@ -1,0 +1,29 @@
+# Project defaults for plots generated from the repository root.
+figure.figsize: 3.5, 3.0
+savefig.dpi: 300
+
+# Computer Modern Sans Serif, with DejaVu Sans for missing glyphs.
+font.family: cmss10, DejaVu Sans
+font.size: 10
+
+xtick.direction: in
+ytick.direction: in
+xtick.bottom: True
+xtick.top: True
+ytick.left: True
+ytick.right: True
+
+lines.linewidth: 1
+axes.grid: False
+# Use plain scientific notation on linear axes and %g on log axes.
+axes.formatter.use_mathtext: False
+axes.formatter.min_exponent: 999
+axes.edgecolor: black
+
+# Line colors in plotting order. Use six-digit hex values without the #.
+axes.prop_cycle: cycler('color', ['1f77b4', 'ff7f0e', '2ca02c', 'd62728', '9467bd', '8c564b', 'e377c2', '7f7f7f', 'bcbd22', '17becf'])
+
+legend.frameon: True
+legend.fancybox: False
+legend.edgecolor: black
+legend.framealpha: 1
