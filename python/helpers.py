@@ -1,5 +1,7 @@
 import os
 import numpy as np
+from pathlib import Path
+
 
 class C:
     RED = '\033[91m'
@@ -62,3 +64,17 @@ def log_midpoints(points):
 def has_statepoint(directory_path, cycle):
     """Check for the exact HDF5 statepoint file for this cycle."""
     return os.path.isfile(os.path.join(directory_path, f"statepoint.{cycle}.h5"))
+
+
+def cleanup_statepoints(directory_path, n_cycles):
+    """Delete intermediate statepoints only if the final statepoint exists."""
+    
+    directory = Path(directory_path)
+
+    if not has_statepoint(directory, cycle=n_cycles):
+        return
+
+    for sp in directory.glob("statepoint.*.h5"):
+        batch = sp.name.split(".")[1]
+        if batch.isdigit() and int(batch) < n_cycles:
+            sp.unlink()

@@ -1,6 +1,5 @@
 import argparse
 import numpy as np
-from decimal import Decimal, InvalidOperation
 from itertools import product
 from pathlib import Path
 import matplotlib.pyplot as plt
@@ -110,12 +109,18 @@ def create_model(r1=R1, d=D, r2=R2, air_gap=1, n_particles=N_PARTICLES, n_cycles
     # --------------------
 
     settings = openmc.Settings()
-    settings.run_mode = "fixed source"
+    settings.run_mode  = "fixed source"
     settings.particles = n_particles
-    settings.batches = n_cycles
+    settings.batches   = n_cycles
 
-    # Pu-240 spontaneous fission Watt spectrum
-    # JAERI-1347 Table 3.6: https://jopss.jaea.go.jp/pdfdata/JAERI-1347.pdf#page=38
+    """ Dump data to statepoint intermittently to allow restarts later """
+    save_sp_every = 5
+    settings.statepoint = {'batches': list(range(save_sp_every, n_cycles, save_sp_every)) + [n_cycles]} 
+    settings.output     = {'summary': True, 'tallies': False}
+
+    """ Pu-240 spontaneous fission Watt spectrum 
+    JAERI-1347 Table 3.6: https://jopss.jaea.go.jp/pdfdata/JAERI-1347.pdf#page=38
+    """
     settings.source = openmc.IndependentSource(particle="neutron", space=openmc.stats.Point((0, 0, 0)),
                                                angle=openmc.stats.Isotropic(),
                                                energy=openmc.stats.Watt(a=PU240_WATT_A, b=PU240_WATT_B),)  
@@ -177,16 +182,6 @@ def preview(geometry, output_filepath):
     plt.close(fig)
 
 
-def particle_count(value):
-    try:
-        count = Decimal(value)
-    except InvalidOperation:
-        raise argparse.ArgumentTypeError("Expected a particle count such as 1000000 or 1e6") from None
-    if not count.is_finite() or count <= 0 or count != count.to_integral_value():
-        raise argparse.ArgumentTypeError("Particle count must be a positive integer")
-    return int(count)
-
-
 def main():
 
     """ User arguments in command line interface (CLI) """
@@ -197,7 +192,7 @@ def main():
     parser.add_argument("-r1", type=float, nargs='+', default=[R1], help="Source to shield (cm)")
     parser.add_argument("-d",  type=float, nargs='+', default=[D],  help="Shield thickness (cm)")
     parser.add_argument("-r2", type=float, nargs='+', default=[R2], help="Shield to detector (cm)")
-    parser.add_argument("-np", "--n_particles", type=particle_count, default=N_PARTICLES,
+    parser.add_argument("-np", "--n_particles", type=lambda x: int(float(x)), default=N_PARTICLES,
                         help="Number of particles per cycle (e.g. 1000000 or 1e6)")
     parser.add_argument("-nc", "--n_cycles",    type=int, default=N_CYCLES,    help="Number of cycles")
     args = parser.parse_args()
@@ -226,6 +221,7 @@ def main():
         print(f"\n{C.CYAN}========== {current_run} =========={C.END}\n")
         if not has_statepoint(output_filepath, cycle=args.n_cycles):
             openmc.run(cwd=output_filepath)
+            cleanup_statepoints(output_filepath, args.n_cycles)
         else:
             print(f"{C.YELLOW}Comment.{C.END} Statepoint file for {current_run} already exists. Skipping simulation.")
 
