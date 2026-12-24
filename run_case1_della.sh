@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-walltime=01:05:00
+walltime=02:25:00
 distances=(0 5 10 15 20 25 30 35 40 45 50)
 
 mkdir -p slurm
