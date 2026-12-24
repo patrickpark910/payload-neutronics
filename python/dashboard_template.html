@@ -47,7 +47,6 @@ article,section{background:white;border-radius:13px;min-width:0;border:1px solid
 .background .ends{display:flex;justify-content:space-between;font-size:12px;color:#48636b}
 #measurement{height:310px}
 .note{color:#8f4b0a;background:#fff5e6;border-radius:7px;padding:8px 12px;margin-top:14px;font-size:13px}
-#skipped{margin-top:14px;overflow-wrap:anywhere}
 .scroll{overflow:auto;margin-top:14px}
 table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;white-space:nowrap}
 td,th{padding:11px 10px;border-bottom:1px solid #e4eaea}
@@ -80,7 +79,6 @@ tr:hover{background:#effaf8}
 </div>
 <details><summary>Filter runs</summary><div class="controls" id="filters"></div></details>
 </div>
-<details id="skipped" hidden><summary></summary></details>
 <div class="note" id="notice" role="status" hidden></div>
 <div class="grid">
 <article class="measurement">
@@ -114,12 +112,12 @@ assuming the effective area includes efficiency. Actual counts fluctuate, so det
 <section>
 <div class="row"><div><h2>Run details</h2><p>Within each case, each geometry uses the run with the most histories (particles per cycle × cycles).</p>
 <p>Distances in cm. Scaled scores show the mean ± one standard error.</p></div>
-<a class="download" href="figures/results.csv" download>↓ Per-source results (CSV)</a></div>
+<a class="download" href="results.csv" download>↓ Per-source results (CSV)</a></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
 </section>
 </main>
 <script>
-const {runs, skipped, sourceRate} = __RESULTS__;
+const {runs, sourceRate} = __RESULTS__;
 const el = id => document.getElementById(id);
 const dimensions = {d:'Shield thickness', Ra:'Source to shield', Rb:'Shield to detector',
   R_total:'Total distance', n_particles:'Particles per cycle', n_cycles:'Cycles', n_histories:'Histories', case:'Case'};
@@ -150,15 +148,6 @@ const reset = document.createElement('button');
 reset.textContent='Clear filters';
 reset.onclick=()=>{for(const f of filters) f.select.value=''; render()};
 el('filters').append(reset);
-if (skipped.length) {
-  el('skipped').hidden=false;
-  el('skipped').firstElementChild.textContent=skipped.length+' skipped runs';
-  for (const text of skipped) {
-    const p=document.createElement('p');
-    p.textContent=text;
-    el('skipped').append(p);
-  }
-}
 
 const colors=['#087b72','#bd5727','#6751aa','#2369a8','#ac377b','#88721d','#437138'];
 const seriesNames={current:'Current',flux:'Flux',current_rse_pct:'Current',flux_rse_pct:'Flux',runtime:'Runtime',measurement:'Expected time'};
@@ -360,7 +349,7 @@ function table(){
       const cell=tr.insertCell(), v=r[key];
       if(key==='run_name'){
         const link=document.createElement(r.report?'a':'span');
-        if(r.report) link.href=r.report;
+        if(r.report) link.href="../"+r.report;
         link.textContent=v;
         cell.append(link);
       } else if(key==='current'||key==='flux'){
@@ -379,7 +368,7 @@ function render(){
   el('histories').textContent=format(visible.reduce((n,r)=>n+r.n_histories,0));
   el('time').textContent=visible.reduce((n,r)=>n+r.runtime,0).toFixed(2)+' s';
   const notes=[];
-  if(!runs.length) notes.push('No completed cases found in outputs/. Run postprocess.py again after simulations finish.');
+  if(!runs.length) notes.push('No runs in results.csv. Run ppx_csv.py and then ppx_dashboard.py after simulations finish.');
   else if(!visible.length) notes.push('No runs match these filters.');
   if(selected.some(r=>r.flux==null)) notes.push('Some runs have no flux score.');
   const zeros=selected.filter(r=>r.current===0 || r.flux===0);

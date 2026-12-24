@@ -104,7 +104,8 @@ figure{padding:4px}figcaption{margin:6px 0 12px}input,select{font-size:16px}
 <div class="row ends"><span id="min-d"></span><span id="gaps"></span><span id="max-d"></span></div>
 <label class="row">Background (n/s)
 <input id="background" type="number" step="any" required></label>
-<input id="slider" type="range" min="0" aria-label="Background, logarithmic scale">
+<input id="slider" type="range" min="0" step="any" list="bg-ticks" aria-label="Background, logarithmic scale">
+<datalist id="bg-ticks"></datalist>
 <div class="row ends"><span id="min-bg"></span><span>0.1</span><span id="max-bg"></span></div>
 <div class="result" aria-live="polite">
 <div class="kicker">Expected time</div><output id="time"></output><div class="sub" id="seconds"></div>
@@ -147,7 +148,7 @@ figure{padding:4px}figcaption{margin:6px 0 12px}input,select{font-size:16px}
 where B = bt. This estimates when the mean reaches the threshold. Individual measurements fluctuate.
 The time scale uses microseconds (µs), milliseconds (ms), seconds (s), minutes (m), hours (h), days (d) and years (y).</p>
 <p>The thickness scale has labels every 5 cm, long ticks every centimetre and short ticks every half centimetre.
-The background scale is logarithmic. Orange thickness marks indicate extrapolation.</p>
+Type an exact background rate or move the slider to snap to the major logarithmic ticks. Orange thickness marks indicate extrapolation.</p>
 <p>Each case uses one unweighted least-squares fit of log current against thickness.
 Only equal gaps within the displayed range qualify. At each thickness, the run with the most histories wins.
 Zero currents are excluded because their logarithm is undefined. These are simulation estimates.</p>
@@ -179,7 +180,13 @@ for(const note of data.notes){
 }
 input.min=data.bgMin;
 input.max=data.bgMax;
-slider.max=1000*Math.log10(data.bgMax/data.bgMin);
+const bgPosition=b=>Math.log10(b/data.bgMin);
+slider.max=bgPosition(data.bgMax);
+for(const b of data.bgTicks){
+  const tick=document.createElement('option');
+  tick.value=bgPosition(b);
+  el('bg-ticks').append(tick);
+}
 el('min-bg').textContent=input.min;
 el('max-bg').textContent=input.max;
 el('assumptions').textContent=fmt(data.source,8)+' n/s source · '+data.span+' cm span · Simulation estimate only.';
@@ -214,8 +221,8 @@ function render(){
       'Enter a thickness from '+geometry.min+' to '+geometry.max+' cm.';
     return;
   }
-  slider.value=Math.round(1000*Math.log10(b/data.bgMin));
-  slider.setAttribute('aria-valuetext',fmt(b,5)+' neutrons per second');
+  slider.value=bgPosition(b);
+  slider.setAttribute('aria-valuetext',b+' neutrons per second');
   rotate('arm',c.angle+data.pitch*Math.log10(b));
   const t=c.seconds*b;
   const [unit,divisor]=t>=31557600?['y',31557600]:t>=86400?['d',86400]:t>=3600?['h',3600]:
@@ -244,7 +251,18 @@ thickness.oninput=()=>{
   render();
 };
 input.oninput=render;
-slider.oninput=()=>setRate(data.bgMin*10**(slider.value/1000));
+slider.oninput=()=>{
+  const distance=b=>Math.abs(bgPosition(b)-slider.valueAsNumber);
+  setRate(data.bgTicks.reduce((a,b)=>distance(a)<distance(b)?a:b));
+};
+slider.onkeydown=e=>{
+  const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+  if(!step)return;
+  e.preventDefault();
+  const b=input.validity.valid?input.valueAsNumber:data.bgMin*10**slider.valueAsNumber;
+  const next=step>0?data.bgTicks.find(t=>t>b):data.bgTicks.findLast(t=>t<b);
+  if(next!==undefined)setRate(next);
+};
 
 // Map pointer motion to the same clockwise angles as the printed scales.
 function pointer(e){

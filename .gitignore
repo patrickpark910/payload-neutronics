@@ -1,3 +1,10 @@
+# Patrick
+
+.DS_Store
+/slurm/
+
+# Python .gitignore defaults
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -222,6 +229,4 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-.DS_Store
 
-/slurm/
