@@ -13,17 +13,25 @@ xtick.top: True
 ytick.left: True
 ytick.right: True
 
+errorbar.capsize: 3
+
 lines.linewidth: 1
 axes.grid: False
+axes.unicode_minus: False
 # Use plain scientific notation on linear axes and %g on log axes.
 axes.formatter.use_mathtext: False
 axes.formatter.min_exponent: 999
 axes.edgecolor: black
 
 # Line colors in plotting order. Use six-digit hex values without the #.
-axes.prop_cycle: cycler('color', ['1f77b4', 'ff7f0e', '2ca02c', 'd62728', '9467bd', '8c564b', 'e377c2', '7f7f7f', 'bcbd22', '17becf'])
+axes.prop_cycle: cycler('color', ['000000', 'b41f24', '0047ba', '66b420', 'e07000', '7632ad', 'bf2072', '008477', '8c502a', '009bd1'])
 
 legend.frameon: True
 legend.fancybox: False
 legend.edgecolor: black
-legend.framealpha: 1
+legend.linewidth: 0.5
+legend.framealpha: 0.5
+legend.fontsize: 8
+legend.title_fontsize: 8
+legend.columnspacing: 1.0
+legend.handletextpad: 0.4

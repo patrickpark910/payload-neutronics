@@ -26,19 +26,21 @@ def format_tick(value, _):
 
 
 def plot_background_vs_detect_time(case_ids=None):
-    background = np.geomspace(0.01, 1, 200)
+    background = np.geomspace(1e-3, 1e1, 200)
     for number, signals in read_signals(case_ids).items():
         fig = Figure()
         ax = fig.subplots()
-        for d in range(0, 51, 5):
+        for d in [0, 5, 10, 20, 30, 40, 50]:
             if d not in signals:
-                raise ValueError(f"Missing positive current for case {number} at {d} cm BPOLY")
+                raise ValueError(f"Missing positive current for case {number} at {d} cm BPE")
             ax.loglog(background, detection_minutes(background, signals[d]), label=f"{d} cm")
+        ax.set_xlim(10**-3.12, 10**1.12)
+        ax.set_ylim(10**-6.42, 10**8.42)
         ax.xaxis.set_major_formatter(format_tick)
         ax.yaxis.set_major_formatter(format_tick)
-        ax.set_xlabel("Background rate (n/s)")
-        ax.set_ylabel("Time to detection (min)")
-        ax.legend()
+        ax.set_xlabel("Background rate [n/s]")
+        ax.set_ylabel("Time to detection [min]")
+        ax.legend(title=f"Case {number}", reverse=True, ncol=4)
         fig.tight_layout()
         path = FIGURES / f"detection-time-case{number}.png"
         fig.savefig(path)
@@ -51,12 +53,18 @@ def plot_shielding_vs_detect_time(case_ids=None):
         signal = np.array([signals[d] for d in thickness])
         fig = Figure()
         ax = fig.subplots()
-        for background in (0.001, 0.01, 0.1, 1):
+        for background in (1, 0.1, 0.01, 0.001):
             ax.semilogy(thickness, detection_minutes(background, signal), label=f"{background:g} n/s")
         ax.yaxis.set_major_formatter(format_tick)
-        ax.set_xlabel("BPOLY thickness (cm)")
-        ax.set_ylabel("Time to detection (min)")
-        ax.legend()
+        ax.set_xticks(range(5, 50, 10), minor=True)
+        ax.set_yticks(np.logspace(-7, 7, 8))
+        ax.set_yticks(np.logspace(-6, 6, 7), minor=True)
+        ax.yaxis.set_minor_formatter("")
+        ax.set_xlim(-1.5, 51.5)
+        ax.set_ylim(10**-7.42, 10**7.42)
+        ax.set_xlabel("BPE thickness [cm]")
+        ax.set_ylabel("Time to detection [min]")
+        ax.legend(title=f"Case {number}")
         fig.tight_layout()
         path = FIGURES / f"shielding-vs-detection-time-case{number}.png"
         fig.savefig(path)
